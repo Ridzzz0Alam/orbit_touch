@@ -1,0 +1,24 @@
+# Gradle / build output
+.gradle/
+build/
+.kotlin/
+.externalNativeBuild
+.cxx
+
+# Local machine config
+local.properties
+*.iml
+.DS_Store
+/captures
+
+# Android Studio: ignore everything in .idea except shared configs
+.idea/*
+!.idea/codeStyles/
+!.idea/inspectionProfiles/
+!.idea/runConfigurations/
+
+# Packages and signing
+*.apk
+*.aab
+*.jks
+*.keystore

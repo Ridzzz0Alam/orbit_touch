@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">OrbitTouch</string>
+    <string name="accessibility_service_description">Shows a floating orb that opens a quick menu for Home, Back, Recents, notifications, quick settings, lock screen, screenshots and more. OrbitTouch does not read screen content.</string>
+</resources>
