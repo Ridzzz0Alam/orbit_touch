@@ -14,6 +14,7 @@ object OrbSettings {
 
     private const val PREFS_NAME = "orbit_settings"
     private const val KEY_MENU_LAYOUT = "menu_layout"
+    const val KEY_ORB_ENABLED = "orb_enabled"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -30,6 +31,22 @@ object OrbSettings {
 
     fun setMenuLayout(context: Context, layout: List<OrbAction>) {
         prefs(context).edit { putString(KEY_MENU_LAYOUT, layout.joinToString(",") { it.name }) }
+    }
+
+    /** The in-app on/off switch for the orb. The accessibility service itself stays on. */
+    fun isOrbEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ORB_ENABLED, true)
+
+    fun setOrbEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit { putBoolean(KEY_ORB_ENABLED, enabled) }
+    }
+
+    /** Keep a strong reference to [listener]; SharedPreferences only holds it weakly. */
+    fun registerListener(context: Context, listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs(context).registerOnSharedPreferenceChangeListener(listener)
+    }
+
+    fun unregisterListener(context: Context, listener: SharedPreferences.OnSharedPreferenceChangeListener) {
+        prefs(context).unregisterOnSharedPreferenceChangeListener(listener)
     }
 
     fun resetMenuLayout(context: Context) {

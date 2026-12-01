@@ -38,6 +38,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.runtime.remember
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
@@ -56,6 +57,7 @@ class MainActivity : ComponentActivity() {
     private var accessibilityOn by mutableStateOf(false)
     private var batteryUnrestricted by mutableStateOf(false)
     private var menuLayout by mutableStateOf(OrbAction.MENU_LAYOUT)
+    private var orbEnabled by mutableStateOf(true)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -73,6 +75,11 @@ class MainActivity : ComponentActivity() {
                     },
                     onRequestBattery = {
                         startActivity(SetupChecks.ignoreBatteryOptimizationIntent(this))
+                    },
+                    orbEnabled = orbEnabled,
+                    onOrbEnabledChange = { enabled ->
+                        OrbSettings.setOrbEnabled(this, enabled)
+                        orbEnabled = enabled
                     },
                     menuLayout = menuLayout,
                     onMenuLayoutChange = { newLayout ->
@@ -94,6 +101,7 @@ class MainActivity : ComponentActivity() {
         accessibilityOn = SetupChecks.isAccessibilityEnabled(this)
         batteryUnrestricted = SetupChecks.isIgnoringBatteryOptimizations(this)
         menuLayout = OrbSettings.menuLayout(this)
+        orbEnabled = OrbSettings.isOrbEnabled(this)
     }
 }
 
@@ -105,6 +113,8 @@ private fun SetupScreen(
     onOpenAppInfo: () -> Unit,
     onOpenAccessibility: () -> Unit,
     onRequestBattery: () -> Unit,
+    orbEnabled: Boolean,
+    onOrbEnabledChange: (Boolean) -> Unit,
     menuLayout: List<OrbAction>,
     onMenuLayoutChange: (List<OrbAction>) -> Unit,
     onResetMenuLayout: () -> Unit,
@@ -149,6 +159,23 @@ private fun SetupScreen(
                 actionLabel = "Allow",
                 onAction = onRequestBattery,
             )
+
+            Card(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text("Show orb", style = MaterialTheme.typography.titleMedium)
+                        Text(
+                            if (accessibilityOn) "Turn the floating orb on or off. The service stays enabled."
+                            else "Finish step 2 first; the orb needs the OrbitTouch service.",
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                    }
+                    Switch(checked = orbEnabled, onCheckedChange = onOrbEnabledChange)
+                }
+            }
 
             MenuEditorCard(
                 layout = menuLayout,

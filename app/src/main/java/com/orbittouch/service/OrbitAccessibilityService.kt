@@ -6,6 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
@@ -27,6 +28,17 @@ class OrbitAccessibilityService : AccessibilityService() {
     // The orb is hidden if any reason applies.
     private var hiddenForScreenshot = false
     private var hiddenForLockScreen = false
+    private var hiddenByUser = false
+
+    /** Reacts to the "Show orb" switch in the app (same process, so this fires immediately). */
+    private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == OrbSettings.KEY_ORB_ENABLED) {
+            hiddenByUser = !OrbSettings.isOrbEnabled(this)
+            if (hiddenByUser) menu?.dismiss()
+            applyOrbVisibility()
+            Log.i(TAG, "Orb ${if (hiddenByUser) "turned off" else "turned on"} in settings")
+        }
+    }
 
     /** Hides the orb while the screen is off or the lock screen is showing. Event-driven, no polling. */
     private val screenStateReceiver = object : BroadcastReceiver() {
@@ -67,10 +79,15 @@ class OrbitAccessibilityService : AccessibilityService() {
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_USER_PRESENT)
         }
+        // EXPORTED is required here: on Android 12, NOT_EXPORTED adds an app-only permission that
+        // SystemUI (the sender of USER_PRESENT) does not hold, so the unlock was never received.
+        // These are protected system broadcasts, so no other app can send them.
         ContextCompat.registerReceiver(
-            this, screenStateReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED,
+            this, screenStateReceiver, filter, ContextCompat.RECEIVER_EXPORTED,
         )
         receiverRegistered = true
+        OrbSettings.registerListener(this, settingsListener)
+        hiddenByUser = !OrbSettings.isOrbEnabled(this)
         // The service can (re)connect while the phone is locked, e.g. right after a reboot.
         setLockScreenHidden(isKeyguardLocked())
         Log.i(TAG, "Service connected, orb shown")
@@ -85,10 +102,11 @@ class OrbitAccessibilityService : AccessibilityService() {
     }
 
     private fun applyOrbVisibility() {
-        orb?.setHidden(hiddenForScreenshot || hiddenForLockScreen)
+        orb?.setHidden(hiddenForScreenshot || hiddenForLockScreen || hiddenByUser)
     }
 
     private fun toggleMenu() {
+        if (hiddenByUser) return
         val panel = menu ?: return
         if (panel.isShowing) panel.dismiss() else panel.show()
     }
@@ -123,7 +141,9 @@ class OrbitAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Not used yet. Later: hide the orb in chosen apps (e.g. games).
+        // Backup for a missed USER_PRESENT: any window change after unlocking brings the orb back.
+        if (hiddenForLockScreen && !isKeyguardLocked()) setLockScreenHidden(false)
+        // Later: hide the orb in chosen apps (e.g. games).
     }
 
     override fun onInterrupt() = Unit
@@ -143,6 +163,7 @@ class OrbitAccessibilityService : AccessibilityService() {
         if (receiverRegistered) {
             unregisterReceiver(screenStateReceiver)
             receiverRegistered = false
+            OrbSettings.unregisterListener(this, settingsListener)
         }
         menu?.dismiss()
         orb?.remove()
