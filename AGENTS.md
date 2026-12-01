@@ -18,10 +18,12 @@
 
 ## What the app is
 
-A personal Android clone of iPhone's AssistiveTouch: a floating "orb" over every app. Drag moves it,
-release snaps it to the nearest side edge, it fades to 40% after 3 s idle. Single tap opens a dark 3x3
-menu; double tap locks the screen. The orb is hidden on the lock screen. Personal use only — never
-published to the Play Store.
+A personal Android app ("Orbit Touch" on the phone) in the style of iPhone's AssistiveTouch: a
+floating "orb" over every app. Drag moves it, release snaps it to the nearest side edge, it fades when
+idle. Single tap / double tap / long press each run a user-chosen action (defaults: open menu / lock /
+nothing). The menu holds 1-12 entries: built-in actions, app shortcuts, recorded gestures, or the
+Device submenu. The orb is hidden on the lock screen and can be toggled from a Quick Settings tile.
+Personal use only — never published to the Play Store.
 
 ## Fixed technical decisions (do not change without asking)
 
@@ -33,12 +35,15 @@ published to the Play Store.
   `TYPE_ACCESSIBILITY_OVERLAY` and running actions via `performGlobalAction()`.
   No `SYSTEM_ALERT_WINDOW`, no `TYPE_APPLICATION_OVERLAY`, no foreground service.
 - Overlays use classic Views. Jetpack Compose + Material 3 only in `MainActivity`.
-- Settings are stored in SharedPreferences (`util/OrbSettings.kt`).
+- Settings are stored in SharedPreferences (`util/OrbSettings.kt`, recorded gestures in
+  `util/GestureStore.kt` as JSON). The service listens for changes and applies them live.
 - **No new dependencies without asking the owner first.**
 
 ## Code layout and rules
 
-- `service/` lifecycle only · `overlay/` views · `actions/` what actions do · `util/` setup checks and settings.
+- `service/` lifecycle (accessibility service, Quick Settings tile) · `overlay/` views ·
+  `actions/` what actions do (`OrbAction`, `MenuEntry`, `ActionRunner`) · `util/` setup checks and
+  settings storage · `ui/` Compose screens for `MainActivity`.
 - All overlay windows use `TYPE_ACCESSIBILITY_OVERLAY` and are created from the service context.
 - Always remove overlay views and unregister receivers in `onUnbind` / `onDestroy`.
 - Never block the main thread; no polling loops or wake locks. Battery matters.
@@ -72,12 +77,14 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
 
 ## Roadmap
 
-- **Phase 1+2 — Floating orb and menu panel.** Done. Also includes, ahead of schedule: double tap to
-  lock, a tap-to-swap menu editor in the setup screen, and hiding the orb on the lock screen.
-- **Phase 3 — Gestures & actions:** single / double / long press on the orb each mapped to a chosen
-  action; custom swipe & pinch via `dispatchGesture()`; launch any app or shortcut from the menu;
-  a "Device" submenu (volume up/down, mute, rotation lock, flashlight).
+- **Phase 1+2 — Floating orb and menu panel.** Done (pushed). Includes hiding the orb on the lock
+  screen and an orb-style launcher icon.
+- **Phase 3 — Gestures & actions:** built, awaiting on-phone testing: single / double / long press
+  mapped to any entry; recorded single-finger gestures replayed via `dispatchGesture()`; app
+  shortcuts in the menu; "Device" submenu (volume up/down, mute, flashlight, rotation lock, split
+  screen, Wi-Fi, Bluetooth). Not done: multi-finger gestures such as pinch.
 - **Phase 4 — Staying alive:** watchdog notification if the accessibility service gets disabled;
   `POST_NOTIFICATIONS`; boot check; guide screen for Samsung "Never sleeping apps" and OnePlus battery settings.
-- **Phase 5 — Settings:** customise the menu grid (partly done), orb size, idle opacity, fade delay,
-  hide the orb in selected apps (`TYPE_WINDOW_STATE_CHANGED`).
+- **Phase 5 — Settings:** built so far: menu editor (1-12 items, add/replace/remove/swap), orb size,
+  idle opacity, fade delay, double-tap speed, "Show orb" switch + Quick Settings tile.
+  Not done: hide the orb in selected apps (`TYPE_WINDOW_STATE_CHANGED`).

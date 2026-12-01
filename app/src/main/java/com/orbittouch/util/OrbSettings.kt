@@ -3,42 +3,155 @@ package com.orbittouch.util
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
+import com.orbittouch.actions.MenuEntry
 import com.orbittouch.actions.OrbAction
 
+/** Everything the user can change, read in one go. */
+data class OrbConfig(
+    val orbEnabled: Boolean,
+    val menu: List<MenuEntry>,
+    val singleTap: MenuEntry,
+    val doubleTap: MenuEntry,
+    val longPress: MenuEntry,
+    val doubleTapWindowMs: Long,
+    val orbSizeDp: Int,
+    val idleAlpha: Float,
+    val fadeDelayMs: Long,
+)
+
 /**
- * User settings, stored in SharedPreferences. The activity and the accessibility service run
- * in the same process and share the same in-memory SharedPreferences instance, so a change
- * saved in the activity is seen the next time the menu opens.
+ * User settings, stored in SharedPreferences. The activity, the accessibility service and the
+ * Quick Settings tile run in the same process and share one in-memory SharedPreferences instance,
+ * so the service's change listener sees edits immediately.
  */
 object OrbSettings {
 
     private const val PREFS_NAME = "orbit_settings"
-    private const val KEY_MENU_LAYOUT = "menu_layout"
+    private const val KEY_MENU_LEGACY = "menu_layout" // v1: comma-separated OrbAction names
+    const val KEY_MENU = "menu_items"
     const val KEY_ORB_ENABLED = "orb_enabled"
+    const val KEY_SINGLE_TAP = "tap_single"
+    const val KEY_DOUBLE_TAP = "tap_double"
+    const val KEY_LONG_PRESS = "tap_long"
+    const val KEY_DOUBLE_TAP_MS = "double_tap_ms"
+    const val KEY_ORB_SIZE_DP = "orb_size_dp"
+    const val KEY_IDLE_ALPHA = "idle_alpha"
+    const val KEY_FADE_DELAY_MS = "fade_delay_ms"
+
+    const val MIN_MENU_ITEMS = 1
+    const val MAX_MENU_ITEMS = 12
+    val DOUBLE_TAP_MS_RANGE = 120L..400L
+    val ORB_SIZE_DP_RANGE = 40..80
+    val IDLE_ALPHA_RANGE = 0.1f..1f
+    val FADE_DELAY_MS_RANGE = 1000L..10000L
+
+    private val DEFAULT_SINGLE = MenuEntry.Action(OrbAction.OPEN_MENU)
+    private val DEFAULT_DOUBLE = MenuEntry.Action(OrbAction.LOCK_SCREEN)
+    private val DEFAULT_LONG = MenuEntry.NONE
+    val DEFAULT_MENU: List<MenuEntry> = OrbAction.MENU_LAYOUT.map { MenuEntry.Action(it) }
+
+    /** Keys whose change affects the orb's look or touch handling. */
+    val ORB_KEYS = setOf(
+        KEY_SINGLE_TAP, KEY_DOUBLE_TAP, KEY_LONG_PRESS, KEY_DOUBLE_TAP_MS,
+        KEY_ORB_SIZE_DP, KEY_IDLE_ALPHA, KEY_FADE_DELAY_MS,
+    )
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
-    /** The 3x3 menu order. Falls back to the default if nothing is saved or it is invalid. */
-    fun menuLayout(context: Context): List<OrbAction> {
-        val raw = prefs(context).getString(KEY_MENU_LAYOUT, null) ?: return OrbAction.MENU_LAYOUT
-        val parsed = raw.split(',').mapNotNull { name -> OrbAction.entries.find { it.name == name } }
-        // Must be exactly the same set of actions, each once (guards against renamed actions).
-        val valid = parsed.size == OrbAction.MENU_LAYOUT.size &&
-            parsed.toSet() == OrbAction.MENU_LAYOUT.toSet()
-        return if (valid) parsed else OrbAction.MENU_LAYOUT
+    fun load(context: Context): OrbConfig {
+        val p = prefs(context)
+        return OrbConfig(
+            orbEnabled = p.getBoolean(KEY_ORB_ENABLED, true),
+            menu = menuLayout(context),
+            singleTap = entry(p, KEY_SINGLE_TAP, DEFAULT_SINGLE),
+            doubleTap = entry(p, KEY_DOUBLE_TAP, DEFAULT_DOUBLE),
+            longPress = entry(p, KEY_LONG_PRESS, DEFAULT_LONG),
+            doubleTapWindowMs = p.getLong(KEY_DOUBLE_TAP_MS, 200L).coerceIn(DOUBLE_TAP_MS_RANGE),
+            orbSizeDp = p.getInt(KEY_ORB_SIZE_DP, 56).coerceIn(ORB_SIZE_DP_RANGE),
+            idleAlpha = p.getFloat(KEY_IDLE_ALPHA, 0.4f).coerceIn(IDLE_ALPHA_RANGE),
+            fadeDelayMs = p.getLong(KEY_FADE_DELAY_MS, 3000L).coerceIn(FADE_DELAY_MS_RANGE),
+        )
     }
 
-    fun setMenuLayout(context: Context, layout: List<OrbAction>) {
-        prefs(context).edit { putString(KEY_MENU_LAYOUT, layout.joinToString(",") { it.name }) }
+    private fun entry(p: SharedPreferences, key: String, default: MenuEntry): MenuEntry =
+        p.getString(key, null)?.let(MenuEntry::parse) ?: default
+
+    // ---- Menu ----
+
+    fun menuLayout(context: Context): List<MenuEntry> {
+        val p = prefs(context)
+        val raw = p.getString(KEY_MENU, null)
+        val parsed = if (raw != null) {
+            raw.split('|').mapNotNull(MenuEntry::parse)
+        } else {
+            // Migrate the v1 format (only built-in actions, comma-separated).
+            p.getString(KEY_MENU_LEGACY, null)?.split(',')
+                ?.mapNotNull { name -> OrbAction.entries.find { it.name == name } }
+                ?.map { MenuEntry.Action(it) }
+                .orEmpty()
+        }
+        return parsed.take(MAX_MENU_ITEMS).ifEmpty { DEFAULT_MENU }
     }
 
-    /** The in-app on/off switch for the orb. The accessibility service itself stays on. */
+    fun setMenuLayout(context: Context, layout: List<MenuEntry>) {
+        val clean = layout.take(MAX_MENU_ITEMS).ifEmpty { DEFAULT_MENU }
+        prefs(context).edit { putString(KEY_MENU, clean.joinToString("|") { it.token }) }
+    }
+
+    fun resetMenuLayout(context: Context) {
+        prefs(context).edit {
+            remove(KEY_MENU)
+            remove(KEY_MENU_LEGACY)
+        }
+    }
+
+    // ---- Orb ----
+
     fun isOrbEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ORB_ENABLED, true)
 
     fun setOrbEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit { putBoolean(KEY_ORB_ENABLED, enabled) }
     }
+
+    fun setTapAction(context: Context, key: String, entry: MenuEntry) {
+        require(key == KEY_SINGLE_TAP || key == KEY_DOUBLE_TAP || key == KEY_LONG_PRESS)
+        prefs(context).edit { putString(key, entry.token) }
+    }
+
+    fun setDoubleTapWindowMs(context: Context, ms: Long) =
+        prefs(context).edit { putLong(KEY_DOUBLE_TAP_MS, ms.coerceIn(DOUBLE_TAP_MS_RANGE)) }
+
+    fun setOrbSizeDp(context: Context, dp: Int) =
+        prefs(context).edit { putInt(KEY_ORB_SIZE_DP, dp.coerceIn(ORB_SIZE_DP_RANGE)) }
+
+    fun setIdleAlpha(context: Context, alpha: Float) =
+        prefs(context).edit { putFloat(KEY_IDLE_ALPHA, alpha.coerceIn(IDLE_ALPHA_RANGE)) }
+
+    fun setFadeDelayMs(context: Context, ms: Long) =
+        prefs(context).edit { putLong(KEY_FADE_DELAY_MS, ms.coerceIn(FADE_DELAY_MS_RANGE)) }
+
+    /** Restores look and tap settings (not the menu, which has its own reset). */
+    fun resetOrb(context: Context) {
+        prefs(context).edit { ORB_KEYS.forEach { remove(it) } }
+    }
+
+    /** After deleting a gesture, drop it from the menu and from any tap slot. */
+    fun removeEverywhere(context: Context, entry: MenuEntry) {
+        val config = load(context)
+        if (entry in config.menu) setMenuLayout(context, config.menu - entry)
+        listOf(
+            KEY_SINGLE_TAP to config.singleTap,
+            KEY_DOUBLE_TAP to config.doubleTap,
+            KEY_LONG_PRESS to config.longPress,
+        ).forEach { (key, current) ->
+            if (current == entry) {
+                prefs(context).edit { remove(key) }
+            }
+        }
+    }
+
+    // ---- Listening ----
 
     /** Keep a strong reference to [listener]; SharedPreferences only holds it weakly. */
     fun registerListener(context: Context, listener: SharedPreferences.OnSharedPreferenceChangeListener) {
@@ -47,9 +160,5 @@ object OrbSettings {
 
     fun unregisterListener(context: Context, listener: SharedPreferences.OnSharedPreferenceChangeListener) {
         prefs(context).unregisterOnSharedPreferenceChangeListener(listener)
-    }
-
-    fun resetMenuLayout(context: Context) {
-        prefs(context).edit { remove(KEY_MENU_LAYOUT) }
     }
 }

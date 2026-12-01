@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
@@ -16,25 +17,27 @@ import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import com.orbittouch.actions.MenuEntry
 import com.orbittouch.actions.OrbAction
 import kotlin.math.roundToInt
 
 /**
- * Full-screen overlay with a dim backdrop and a centred dark panel (3x3 grid).
- * Tapping outside the panel closes it.
+ * Full-screen overlay with a dim backdrop and a centred dark panel. Shows either the main menu
+ * (1-12 entries chosen by the user) or the Device submenu. Tapping outside the panel closes it.
  */
 class MenuPanel(
     private val context: Context,
     private val windowManager: WindowManager,
-    private val onAction: (OrbAction) -> Unit,
-    /** Current 3x3 order, read each time the menu opens so edits from settings apply. */
-    private val layoutProvider: () -> List<OrbAction>,
+    private val onEntry: (MenuEntry) -> Unit,
+    /** Current main-menu entries, read each time the menu opens so edits from settings apply. */
+    private val layoutProvider: () -> List<MenuEntry>,
 ) {
+    private enum class Page { MAIN, DEVICE }
+
     private val density = context.resources.displayMetrics.density
     private fun dp(value: Int): Int = (value * density).roundToInt()
 
     private lateinit var panel: GridLayout
-    private var shownLayout: List<OrbAction> = emptyList()
     private val root: FrameLayout = buildRoot()
 
     private val params = WindowManager.LayoutParams(
@@ -52,15 +55,27 @@ class MenuPanel(
     var isShowing = false
         private set
 
-    fun show() {
-        if (isShowing) return
-        refreshCells()
+    fun show() = open(Page.MAIN)
+
+    /** Opens straight on the Device submenu, or switches to it if the menu is already open. */
+    fun showDevice() = open(Page.DEVICE)
+
+    private fun open(page: Page) {
+        fillCells(page)
+        if (isShowing) {
+            popIn()
+            return
+        }
         root.alpha = 0f
-        panel.scaleX = 0.85f
-        panel.scaleY = 0.85f
         windowManager.addView(root, params)
         isShowing = true
         root.animate().alpha(1f).setDuration(150).start()
+        popIn()
+    }
+
+    private fun popIn() {
+        panel.scaleX = 0.85f
+        panel.scaleY = 0.85f
         panel.animate()
             .scaleX(1f).scaleY(1f)
             .setDuration(200)
@@ -79,7 +94,6 @@ class MenuPanel(
 
     private fun buildRoot(): FrameLayout {
         val grid = GridLayout(context).apply {
-            columnCount = 3
             setPadding(dp(12), dp(12), dp(12), dp(12))
             background = GradientDrawable().apply {
                 cornerRadius = dp(28).toFloat()
@@ -103,24 +117,45 @@ class MenuPanel(
         }
     }
 
-    /** Rebuilds the 9 cells only when the saved order differs from what is shown. */
-    private fun refreshCells() {
-        val layout = layoutProvider()
-        if (layout == shownLayout) return
+    /** Rebuilt on every open: cheap (at most 12 cells) and picks up renamed apps/gestures. */
+    private fun fillCells(page: Page) {
         panel.removeAllViews()
-        layout.forEach { action ->
+        val cells: List<View> = when (page) {
+            Page.MAIN -> layoutProvider()
+                .filter { it.isAvailable(context) }
+                .map { entry -> buildCell(entry.label(context), iconFor(entry)) { onEntry(entry) } }
+
+            Page.DEVICE -> OrbAction.DEVICE_LAYOUT.map { action ->
+                val entry = MenuEntry.Action(action)
+                buildCell(action.label, GlyphDrawable(action.pathData, Color.WHITE)) { onEntry(entry) }
+            } + buildCell("Back", GlyphDrawable(OrbAction.BACK.pathData, Color.WHITE)) {
+                fillCells(Page.MAIN)
+                popIn()
+            }
+        }
+        panel.columnCount = MenuEntry.columnsFor(cells.size)
+        cells.forEach { cell ->
             panel.addView(
-                buildCell(action),
+                cell,
                 GridLayout.LayoutParams().apply {
                     width = dp(88)
                     height = dp(88)
                 },
             )
         }
-        shownLayout = layout
     }
 
-    private fun buildCell(action: OrbAction): View {
+    private fun iconFor(entry: MenuEntry): Drawable = when (entry) {
+        is MenuEntry.Action -> GlyphDrawable(entry.action.pathData, Color.WHITE)
+        is MenuEntry.Gesture -> GlyphDrawable(MenuEntry.GESTURE_PATH, Color.WHITE)
+        is MenuEntry.App -> try {
+            context.packageManager.getApplicationIcon(entry.packageName)
+        } catch (_: Exception) {
+            GlyphDrawable(OrbAction.HOME.pathData, Color.WHITE)
+        }
+    }
+
+    private fun buildCell(label: String, icon: Drawable, onClick: () -> Unit): View {
         val mask = GradientDrawable().apply {
             cornerRadius = dp(18).toFloat()
             setColor(Color.WHITE)
@@ -130,28 +165,33 @@ class MenuPanel(
             gravity = Gravity.CENTER
             background = RippleDrawable(ColorStateList.valueOf(0x33FFFFFF), null, mask)
             isClickable = true
-            contentDescription = action.label.replace('\n', ' ')
-            setOnClickListener { onAction(action) }
+            contentDescription = label.replace('\n', ' ')
+            setOnClickListener { onClick() }
 
             addView(
                 ImageView(context).apply {
-                    setImageDrawable(GlyphDrawable(action.pathData, Color.WHITE))
+                    setImageDrawable(icon)
                     scaleType = ImageView.ScaleType.FIT_CENTER
                 },
                 LinearLayout.LayoutParams(dp(30), dp(30)),
             )
             addView(
                 TextView(context).apply {
-                    text = action.label
+                    text = label
                     setTextColor(Color.WHITE)
                     textSize = 11f
                     gravity = Gravity.CENTER
                     maxLines = 2
+                    ellipsize = android.text.TextUtils.TruncateAt.END
                 },
                 LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                ).apply { topMargin = dp(6) },
+                ).apply {
+                    topMargin = dp(6)
+                    marginStart = dp(4)
+                    marginEnd = dp(4)
+                },
             )
         }
     }

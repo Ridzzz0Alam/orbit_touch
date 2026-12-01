@@ -10,6 +10,7 @@ import android.graphics.PixelFormat
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewConfiguration
@@ -19,30 +20,50 @@ import android.view.animation.OvershootInterpolator
 import kotlin.math.hypot
 import kotlin.math.roundToInt
 
+/** How the orb looks and which touches it listens for. */
+data class OrbTouchConfig(
+    val sizeDp: Int,
+    val idleAlpha: Float,
+    val fadeDelayMs: Long,
+    val doubleTapEnabled: Boolean,
+    val doubleTapWindowMs: Long,
+    val longPressEnabled: Boolean,
+)
+
 /**
  * The floating orb: draggable, snaps to the nearest side edge, fades when idle.
- * Must be created from an AccessibilityService context so TYPE_ACCESSIBILITY_OVERLAY works
- * without the "draw over other apps" permission.
+ * Reports single tap, double tap and long press. Must be created from an AccessibilityService
+ * context so TYPE_ACCESSIBILITY_OVERLAY works without the "draw over other apps" permission.
  */
 class FloatingOrb(
     private val context: Context,
     private val windowManager: WindowManager,
-    private val onTap: () -> Unit,
+    private var config: OrbTouchConfig,
+    private val onSingleTap: () -> Unit,
     private val onDoubleTap: () -> Unit,
+    private val onLongPress: () -> Unit,
 ) {
     private val density = context.resources.displayMetrics.density
     private fun dp(value: Int): Int = (value * density).roundToInt()
 
-    private val size = dp(56)
+    private var size = dp(config.sizeDp)
     private val edgeMargin = dp(4)
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val longPressTimeout = ViewConfiguration.getLongPressTimeout().toLong()
     private val handler = Handler(Looper.getMainLooper())
 
-    // A single tap is delayed by the double-tap timeout; a second tap in that window cancels it.
-    private val singleTapRunnable = Runnable { onTap() }
+    // With double tap on, a single tap waits for the double-tap window; a second tap cancels it.
+    private val singleTapRunnable = Runnable { onSingleTap() }
+    private val longPressRunnable = Runnable {
+        longPressFired = true
+        view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+        view.scaleX = 1f
+        view.scaleY = 1f
+        onLongPress()
+    }
 
     private val view = OrbView(context).apply {
-        contentDescription = "OrbitTouch menu"
+        contentDescription = "Orbit Touch menu"
     }
 
     private val params = WindowManager.LayoutParams(
@@ -62,15 +83,16 @@ class FloatingOrb(
 
     private var snapAnimator: ValueAnimator? = null
     private val fadeRunnable = Runnable {
-        view.animate().alpha(IDLE_ALPHA).setDuration(250).start()
+        view.animate().alpha(config.idleAlpha).setDuration(250).start()
     }
 
-    // Drag state
+    // Touch state
     private var downRawX = 0f
     private var downRawY = 0f
     private var startX = 0
     private var startY = 0
     private var dragging = false
+    private var longPressFired = false
 
     var isShowing = false
         private set
@@ -99,6 +121,30 @@ class FloatingOrb(
         view.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
     }
 
+    /** Applies new settings live: size, idle opacity, fade delay and which touches are used. */
+    fun updateConfig(newConfig: OrbTouchConfig) {
+        val old = config
+        config = newConfig
+        if (!newConfig.doubleTapEnabled) handler.removeCallbacks(singleTapRunnable)
+        if (newConfig.sizeDp != old.sizeDp) {
+            // Keep the orb's centre where it was.
+            val newSize = dp(newConfig.sizeDp)
+            params.x += (size - newSize) / 2
+            params.y += (size - newSize) / 2
+            size = newSize
+            params.width = newSize
+            params.height = newSize
+            if (isShowing) {
+                clampToScreen()
+                snapToEdge(animate = false)
+            }
+        }
+        // Show the new size/opacity briefly at full strength, then fade with the new settings.
+        view.animate().cancel()
+        view.alpha = 1f
+        scheduleFade()
+    }
+
     /** Call after rotation / screen size change. */
     fun onScreenChanged() {
         if (!isShowing) return
@@ -120,14 +166,18 @@ class FloatingOrb(
                 startX = params.x
                 startY = params.y
                 dragging = false
+                longPressFired = false
+                if (config.longPressEnabled) handler.postDelayed(longPressRunnable, longPressTimeout)
             }
 
             MotionEvent.ACTION_MOVE -> {
+                if (longPressFired) return true // Long press already acted; ignore the rest.
                 val dx = event.rawX - downRawX
                 val dy = event.rawY - downRawY
                 if (!dragging && hypot(dx, dy) > touchSlop) {
                     dragging = true
-                    // A tap followed by a drag is not a double tap, and the menu should not pop up mid-drag.
+                    handler.removeCallbacks(longPressRunnable)
+                    // A tap followed by a drag is not a double tap, and nothing should pop up mid-drag.
                     handler.removeCallbacks(singleTapRunnable)
                 }
                 if (dragging) {
@@ -138,23 +188,22 @@ class FloatingOrb(
             }
 
             MotionEvent.ACTION_UP -> {
+                handler.removeCallbacks(longPressRunnable)
                 v.scaleX = 1f
                 v.scaleY = 1f
-                if (dragging) {
-                    snapToEdge(animate = true)
-                } else {
-                    v.performClick()
-                    if (handler.hasCallbacks(singleTapRunnable)) {
-                        handler.removeCallbacks(singleTapRunnable)
-                        onDoubleTap()
-                    } else {
-                        handler.postDelayed(singleTapRunnable, DOUBLE_TAP_WINDOW_MS)
+                when {
+                    longPressFired -> Unit
+                    dragging -> snapToEdge(animate = true)
+                    else -> {
+                        v.performClick()
+                        onTapUp()
                     }
                 }
                 scheduleFade()
             }
 
             MotionEvent.ACTION_CANCEL -> {
+                handler.removeCallbacks(longPressRunnable)
                 v.scaleX = 1f
                 v.scaleY = 1f
                 if (dragging) snapToEdge(animate = true)
@@ -162,6 +211,19 @@ class FloatingOrb(
             }
         }
         return true
+    }
+
+    private fun onTapUp() {
+        if (!config.doubleTapEnabled) {
+            onSingleTap() // No double tap configured, so no need to wait.
+            return
+        }
+        if (handler.hasCallbacks(singleTapRunnable)) {
+            handler.removeCallbacks(singleTapRunnable)
+            onDoubleTap()
+        } else {
+            handler.postDelayed(singleTapRunnable, config.doubleTapWindowMs)
+        }
     }
 
     private data class Area(val left: Int, val top: Int, val right: Int, val bottom: Int)
@@ -221,7 +283,7 @@ class FloatingOrb(
 
     private fun scheduleFade() {
         handler.removeCallbacks(fadeRunnable)
-        handler.postDelayed(fadeRunnable, FADE_DELAY_MS)
+        handler.postDelayed(fadeRunnable, config.fadeDelayMs)
     }
 
     /** Dark rounded square with three concentric white rings, like the iOS button. */
@@ -250,13 +312,5 @@ class FloatingOrb(
             super.performClick()
             return true
         }
-    }
-
-    companion object {
-        private const val IDLE_ALPHA = 0.4f
-        private const val FADE_DELAY_MS = 3000L
-
-        /** How long a single tap waits for a second tap. Android's default (300 ms) felt slow. */
-        private const val DOUBLE_TAP_WINDOW_MS = 200L
     }
 }

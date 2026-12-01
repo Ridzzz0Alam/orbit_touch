@@ -35,6 +35,15 @@ object SetupChecks {
             Uri.fromParts("package", context.packageName, null),
         )
 
+    /** Needed only for the rotation-lock action. */
+    fun canWriteSettings(context: Context): Boolean = Settings.System.canWrite(context)
+
+    fun writeSettingsIntent(context: Context): Intent =
+        Intent(
+            Settings.ACTION_MANAGE_WRITE_SETTINGS,
+            Uri.parse("package:${context.packageName}"),
+        )
+
     @SuppressLint("BatteryLife")
     fun ignoreBatteryOptimizationIntent(context: Context): Intent =
         Intent(

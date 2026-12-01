@@ -1,14 +1,11 @@
 package com.orbittouch.actions
 
-import android.accessibilityservice.AccessibilityService
-import android.media.AudioManager
-
 /**
- * Every action the orb menu can trigger.
- * [pathData] is a 24x24 vector path (Material-style) drawn by GlyphDrawable,
- * so no drawable XML files are needed for the menu icons.
+ * Every built-in action OrbitTouch can trigger (what they do lives in [ActionRunner]).
+ * [pathData] is a 24x24 vector path (Material-style) drawn by GlyphDrawable / the settings UI,
+ * so no drawable XML files are needed for the icons.
  */
-enum class OrbAction(val label: String, val pathData: String) {
+enum class OrbAction(val label: String, val pathData: String, val kind: Kind = Kind.SYSTEM) {
     NOTIFICATIONS(
         "Notifications",
         "M12,22c1.1,0 2,-0.9 2,-2h-4c0,1.1 0.89,2 2,2zM18,16v-5c0,-3.07 -1.64,-5.64 -4.5,-6.32V4c0,-0.83 -0.67,-1.5 -1.5,-1.5s-1.5,0.67 -1.5,1.5v0.68C7.63,5.36 6,7.92 6,11v5l-2,2v1h16v-1l-2,-2z"
@@ -44,34 +41,90 @@ enum class OrbAction(val label: String, val pathData: String) {
     POWER_MENU(
         "Power",
         "M13,3h-2v10h2V3zM17.83,5.17l-1.42,1.42C17.99,7.86 19,9.81 19,12c0,3.87 -3.13,7 -7,7s-7,-3.13 -7,-7c0,-2.19 1.01,-4.14 2.58,-5.42L6.17,5.17C4.23,6.82 3,9.26 3,12c0,4.97 4.03,9 9,9s9,-4.03 9,-9c0,-2.74 -1.23,-5.18 -3.17,-6.83z"
+    ),
+
+    // ---- Device controls (also shown in the Device submenu) ----
+    VOLUME_UP(
+        "Volume +",
+        "M3,9v6h4l5,5V4L7,9H3zM14,11h3V8h2v3h3v2h-3v3h-2v-3h-3z",
+        Kind.DEVICE,
+    ),
+    VOLUME_DOWN(
+        "Volume −",
+        "M3,9v6h4l5,5V4L7,9H3zM14,11h8v2h-8z",
+        Kind.DEVICE,
+    ),
+    MUTE(
+        "Mute",
+        "M16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v2.21l2.45,2.45c0.03,-0.2 0.05,-0.41 0.05,-0.63zM19,12c0,0.94 -0.2,1.82 -0.54,2.64l1.51,1.51C20.63,14.91 21,13.5 21,12c0,-4.28 -2.99,-7.86 -7,-8.77v2.06c2.89,0.86 5,3.54 5,6.71zM4.27,3L3,4.27 7.73,9H3v6h4l5,5v-6.73l4.25,4.25c-0.67,0.52 -1.42,0.93 -2.25,1.18v2.06c1.38,-0.31 2.63,-0.95 3.69,-1.81L19.73,21 21,19.73l-9,-9L4.27,3zM12,4L9.91,6.09 12,8.18V4z",
+        Kind.DEVICE,
+    ),
+    FLASHLIGHT(
+        "Flashlight",
+        "M6,2h12v5l-2,3v12H8V10L6,7zM11,13v4h2v-4z",
+        Kind.DEVICE,
+    ),
+    ROTATION_LOCK(
+        "Rotation",
+        "M12,4V1L8,5l4,4V6c3.31,0 6,2.69 6,6 0,1.01 -0.25,1.97 -0.7,2.8l1.46,1.46C19.54,15.03 20,13.57 20,12c0,-4.42 -3.58,-8 -8,-8zM12,18c-3.31,0 -6,-2.69 -6,-6 0,-1.01 0.25,-1.97 0.7,-2.8L5.24,7.74C4.46,8.97 4,10.43 4,12c0,4.42 3.58,8 8,8v3l4,-4 -4,-4v3z",
+        Kind.DEVICE,
+    ),
+    SPLIT_SCREEN(
+        "Split\nscreen",
+        "M4,3h16v8H4zM4,13h16v8H4z",
+        Kind.DEVICE,
+    ),
+    WIFI(
+        "Wi-Fi",
+        "M1,9l2,2c4.97,-4.97 13.03,-4.97 18,0l2,-2C16.93,2.93 7.08,2.93 1,9zM9,17l3,3 3,-3c-1.65,-1.66 -4.34,-1.66 -6,0zM5,13l2,2c2.76,-2.76 7.24,-2.76 10,0l2,-2C15.14,9.14 8.87,9.14 5,13z",
+        Kind.DEVICE,
+    ),
+    BLUETOOTH(
+        "Bluetooth",
+        "M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41V22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59V5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z",
+        Kind.DEVICE,
+    ),
+
+    // ---- Menu navigation ----
+    DEVICE_MENU(
+        "Device",
+        "M7,1h10c1.1,0 2,0.9 2,2v18c0,1.1 -0.9,2 -2,2H7c-1.1,0 -2,-0.9 -2,-2V3c0,-1.1 0.9,-2 2,-2zM7,5v14h10V5z",
+        Kind.NAVIGATION,
+    ),
+
+    // ---- Only for the orb's tap / double tap / long press ----
+    OPEN_MENU(
+        "Open menu",
+        "M12,2a10,10 0 1,1 0,20a10,10 0 1,1 0,-20zM12,5a7,7 0 1,0 0,14a7,7 0 1,0 0,-14zM12,8.5a3.5,3.5 0 1,1 0,7a3.5,3.5 0 1,1 0,-7z",
+        Kind.ORB_ONLY,
+    ),
+    NONE(
+        "Nothing",
+        "M4.27,3L3,4.27 19.73,21 21,19.73z",
+        Kind.ORB_ONLY,
     );
 
-    /** Runs the action. Returns false if the system refused it. */
-    fun perform(service: AccessibilityService): Boolean = when (this) {
-        NOTIFICATIONS -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_NOTIFICATIONS)
-        QUICK_SETTINGS -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_QUICK_SETTINGS)
-        SCREENSHOT -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT)
-        BACK -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK)
-        HOME -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_HOME)
-        RECENTS -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_RECENTS)
-        LOCK_SCREEN -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN)
-        POWER_MENU -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG)
-        VOLUME -> {
-            service.getSystemService(AudioManager::class.java).adjustStreamVolume(
-                AudioManager.STREAM_MUSIC,
-                AudioManager.ADJUST_SAME,
-                AudioManager.FLAG_SHOW_UI,
-            )
-            true
-        }
-    }
+    enum class Kind { SYSTEM, DEVICE, NAVIGATION, ORB_ONLY }
+
+    /** Volume steps keep the menu open so you can tap them several times. */
+    val keepsMenuOpen: Boolean get() = this == VOLUME_UP || this == VOLUME_DOWN
+
+    /** Can be placed in the main menu grid. */
+    val allowedInMenu: Boolean get() = kind != Kind.ORB_ONLY
 
     companion object {
-        /** 3x3 grid, read left-to-right, top-to-bottom. Home sits in the centre. */
+        /** Default 3x3 grid, read left-to-right, top-to-bottom. Home sits in the centre. */
         val MENU_LAYOUT = listOf(
             NOTIFICATIONS, QUICK_SETTINGS, SCREENSHOT,
             BACK, HOME, RECENTS,
             LOCK_SCREEN, VOLUME, POWER_MENU,
+        )
+
+        /** The Device submenu. */
+        val DEVICE_LAYOUT = listOf(
+            VOLUME_UP, VOLUME_DOWN, MUTE,
+            FLASHLIGHT, ROTATION_LOCK, SPLIT_SCREEN,
+            WIFI, BLUETOOTH,
         )
     }
 }

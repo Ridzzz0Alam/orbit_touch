@@ -14,9 +14,13 @@ import android.util.Log
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import androidx.core.content.ContextCompat
+import com.orbittouch.actions.ActionRunner
+import com.orbittouch.actions.MenuEntry
 import com.orbittouch.actions.OrbAction
 import com.orbittouch.overlay.FloatingOrb
 import com.orbittouch.overlay.MenuPanel
+import com.orbittouch.overlay.OrbTouchConfig
+import com.orbittouch.util.OrbConfig
 import com.orbittouch.util.OrbSettings
 
 class OrbitAccessibilityService : AccessibilityService() {
@@ -24,19 +28,25 @@ class OrbitAccessibilityService : AccessibilityService() {
     private val handler = Handler(Looper.getMainLooper())
     private var orb: FloatingOrb? = null
     private var menu: MenuPanel? = null
+    private var runner: ActionRunner? = null
+    private lateinit var config: OrbConfig
 
     // The orb is hidden if any reason applies.
-    private var hiddenForScreenshot = false
+    private var hiddenTemporarily = false // screenshot or gesture playback in progress
     private var hiddenForLockScreen = false
     private var hiddenByUser = false
 
-    /** Reacts to the "Show orb" switch in the app (same process, so this fires immediately). */
+    /** Reacts to changes from the settings screen or the Quick Settings tile, immediately. */
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-        if (key == OrbSettings.KEY_ORB_ENABLED) {
-            hiddenByUser = !OrbSettings.isOrbEnabled(this)
-            if (hiddenByUser) menu?.dismiss()
-            applyOrbVisibility()
-            Log.i(TAG, "Orb ${if (hiddenByUser) "turned off" else "turned on"} in settings")
+        config = OrbSettings.load(this)
+        when (key) {
+            OrbSettings.KEY_ORB_ENABLED -> {
+                hiddenByUser = !config.orbEnabled
+                if (hiddenByUser) menu?.dismiss()
+                applyOrbVisibility()
+                Log.i(TAG, "Orb ${if (hiddenByUser) "turned off" else "turned on"} in settings")
+            }
+            in OrbSettings.ORB_KEYS -> orb?.updateConfig(touchConfig(config))
         }
     }
 
@@ -59,19 +69,24 @@ class OrbitAccessibilityService : AccessibilityService() {
 
     override fun onServiceConnected() {
         super.onServiceConnected()
+        config = OrbSettings.load(this)
+        runner = ActionRunner(this).also { it.start() }
+
         // The service's own WindowManager carries the token needed for accessibility overlays.
         val wm = getSystemService(WindowManager::class.java)
         menu = MenuPanel(
             this,
             wm,
-            onAction = ::runAction,
-            layoutProvider = { OrbSettings.menuLayout(this) },
+            onEntry = { handleEntry(it, fromMenu = true) },
+            layoutProvider = { config.menu },
         )
         orb = FloatingOrb(
             this,
             wm,
-            onTap = ::toggleMenu,
-            onDoubleTap = { runAction(DOUBLE_TAP_ACTION) },
+            config = touchConfig(config),
+            onSingleTap = { handleEntry(config.singleTap, fromMenu = false) },
+            onDoubleTap = { handleEntry(config.doubleTap, fromMenu = false) },
+            onLongPress = { handleEntry(config.longPress, fromMenu = false) },
         ).also { it.show() }
 
         val filter = IntentFilter().apply {
@@ -87,11 +102,20 @@ class OrbitAccessibilityService : AccessibilityService() {
         )
         receiverRegistered = true
         OrbSettings.registerListener(this, settingsListener)
-        hiddenByUser = !OrbSettings.isOrbEnabled(this)
+        hiddenByUser = !config.orbEnabled
         // The service can (re)connect while the phone is locked, e.g. right after a reboot.
         setLockScreenHidden(isKeyguardLocked())
         Log.i(TAG, "Service connected, orb shown")
     }
+
+    private fun touchConfig(c: OrbConfig) = OrbTouchConfig(
+        sizeDp = c.orbSizeDp,
+        idleAlpha = c.idleAlpha,
+        fadeDelayMs = c.fadeDelayMs,
+        doubleTapEnabled = c.doubleTap != MenuEntry.NONE,
+        doubleTapWindowMs = c.doubleTapWindowMs,
+        longPressEnabled = c.longPress != MenuEntry.NONE,
+    )
 
     private fun isKeyguardLocked(): Boolean =
         getSystemService(KeyguardManager::class.java).isKeyguardLocked
@@ -102,36 +126,62 @@ class OrbitAccessibilityService : AccessibilityService() {
     }
 
     private fun applyOrbVisibility() {
-        orb?.setHidden(hiddenForScreenshot || hiddenForLockScreen || hiddenByUser)
+        orb?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByUser)
     }
 
-    private fun toggleMenu() {
+    private fun setHiddenTemporarily(hidden: Boolean) {
+        hiddenTemporarily = hidden
+        applyOrbVisibility()
+    }
+
+    /** Runs whatever a menu cell or an orb touch is set to do. */
+    private fun handleEntry(entry: MenuEntry, fromMenu: Boolean) {
         if (hiddenByUser) return
         val panel = menu ?: return
-        if (panel.isShowing) panel.dismiss() else panel.show()
-    }
+        val action = (entry as? MenuEntry.Action)?.action
+        when {
+            action == OrbAction.NONE -> Unit
 
-    private fun runAction(action: OrbAction) {
-        menu?.dismiss()
-        if (action == OrbAction.SCREENSHOT) {
-            // Hide the orb and wait for the menu to leave the screen before capturing.
-            hiddenForScreenshot = true
-            applyOrbVisibility()
-            handler.postDelayed({
-                perform(action)
+            action == OrbAction.OPEN_MENU ->
+                if (panel.isShowing) panel.dismiss() else panel.show()
+
+            action == OrbAction.DEVICE_MENU -> panel.showDevice()
+
+            // Volume steps keep the menu open so you can tap them repeatedly.
+            fromMenu && action?.keepsMenuOpen == true -> perform(entry)
+
+            action == OrbAction.SCREENSHOT -> {
+                // Hide the orb and wait for the menu to leave the screen before capturing.
+                panel.dismiss()
+                setHiddenTemporarily(true)
                 handler.postDelayed({
-                    hiddenForScreenshot = false
-                    applyOrbVisibility()
-                }, 900)
-            }, 350)
-        } else {
-            // Small delay lets the overlay disappear before e.g. Recents animates in.
-            handler.postDelayed({ perform(action) }, 120)
+                    perform(entry)
+                    handler.postDelayed({ setHiddenTemporarily(false) }, 900)
+                }, 350)
+            }
+
+            entry is MenuEntry.Gesture -> {
+                // Hide the orb so the replayed touches reach the app underneath, not the orb.
+                panel.dismiss()
+                setHiddenTemporarily(true)
+                handler.postDelayed({
+                    val ok = runner?.playGesture(entry.id) {
+                        handler.post { setHiddenTemporarily(false) }
+                    } ?: false
+                    if (!ok) Log.w(TAG, "Gesture ${entry.id} could not be played")
+                }, 250)
+            }
+
+            else -> {
+                panel.dismiss()
+                // Small delay lets the overlay disappear before e.g. Recents animates in.
+                handler.postDelayed({ perform(entry) }, 120)
+            }
         }
     }
 
-    private fun perform(action: OrbAction) {
-        if (!action.perform(this)) Log.w(TAG, "System refused action $action")
+    private fun perform(entry: MenuEntry) {
+        if (runner?.run(entry) == false) Log.w(TAG, "System refused ${entry.token}")
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -165,6 +215,8 @@ class OrbitAccessibilityService : AccessibilityService() {
             receiverRegistered = false
             OrbSettings.unregisterListener(this, settingsListener)
         }
+        runner?.stop()
+        runner = null
         menu?.dismiss()
         orb?.remove()
         menu = null
@@ -173,6 +225,5 @@ class OrbitAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "OrbitTouch"
-        private val DOUBLE_TAP_ACTION = OrbAction.LOCK_SCREEN
     }
 }
