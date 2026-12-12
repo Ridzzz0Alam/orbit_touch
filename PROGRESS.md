@@ -1,6 +1,6 @@
 # Orbit Touch — progress log
 
-Last updated: 2026-12-01. Read this first when picking the project back up, together with
+Last updated: 2026-12-12. Read this first when picking the project back up, together with
 `CLAUDE.md` / `AGENTS.md` (rules for agents) and `README.md` (overview).
 
 ## Where things stand
@@ -20,6 +20,12 @@ Last updated: 2026-12-01. Read this first when picking the project back up, toge
 - Orb hides on the lock screen and comes back after unlocking.
 - "Show orb" switch turns the orb off and on.
 - Accessibility service enabled, battery whitelist set, standby bucket exempted.
+
+## Samsung S23 Ultra (2026-12-12)
+
+- Debug build installed over wireless debugging (found via `adb mdns services`, model SM-S918B).
+- Accessibility service enabled; **the orb shows up** on the S23. Nothing else tested there yet.
+- When both phones are connected, every adb command needs `-s <serial>`.
 
 ## Built but not yet tested
 
