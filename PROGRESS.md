@@ -8,9 +8,9 @@ Last updated: 2026-12-13. Read this first when picking the project back up, toge
 | Phase | What it covers | Status |
 |---|---|---|
 | 1+2 | Floating orb + menu panel | ✅ Done and pushed |
-| 3 | Gestures & actions | 🟡 Built, **not yet tested on the phone**; pinch / multi-finger gestures not done |
+| 3 | Gestures & actions | ✅ Tested on the OnePlus 7 (2026-12-13); pinch / multi-finger gestures not done |
 | 4 | Staying alive | ⬜ Not started |
-| 5 | Settings | 🟡 Mostly built, **not yet tested**; "hide orb in chosen apps" not done |
+| 5 | Settings | 🟡 Built parts tested on the OnePlus 7 (2026-12-13); "hide orb in chosen apps" not done |
 
 ## Done and confirmed on the OnePlus 7
 
@@ -37,23 +37,30 @@ the bar; gray discs match the orb. Not yet checked: after a real reboot, and on 
 The settings app was also redesigned the same day (Orb / Menu / Gestures tabs, new theme in
 `ui/OrbitTheme.kt`); all three tabs open without crashes on the OnePlus 7.
 
-## Built but not yet tested
+## Phase 3 + 5 test pass on the OnePlus 7 (2026-12-13, driven over adb)
 
-Run through these first next time:
+Passed:
+- Single tap opens the menu; with double tap set to "Nothing" it opens straight away.
+- Long press (set to Screenshot) takes a screenshot.
+- Tap-action picker saves the chosen action (double tap set to Nothing, then back to Lock).
+- Appearance sliders: size resizes the live orb; idle opacity visibly dims the faded orb;
+  fade delay saves. All restored afterwards.
+- Device submenu: Volume +/- (menu stays open), Mute on/off, Flashlight on/off, Rotation lock
+  on/off, Split screen on/off, Wi-Fi and Bluetooth panels open, Back returns to the main menu.
+- App shortcut (Settings) shows its icon in the menu and opens the app.
+- Recorded gesture: recorded a swipe, added it to the menu, replay swiped the home screen to the
+  next page; deleting it also removed it from the menu.
+- Menu editor: swap, replace, add up to 12 (Add is blocked at 12), remove.
+- Quick Settings tile: toggles the orb (Shown / Hidden).
+- App name "Orbit Touch"; launcher icon matches the orb.
 
-1. **Tap actions:** change double tap and long press to other actions or an app; check each works.
-   Set double tap to "Nothing" and check single tap reacts instantly.
-2. **Appearance sliders:** size, idle opacity, fade delay update the orb live.
-3. **Device submenu** (add "Device" to the menu): Volume +/− (menu stays open), Mute, Flashlight,
-   Rotation (first use opens "Modify system settings"), Split screen, Wi-Fi, Bluetooth, Back.
-4. **App shortcuts:** add an app to the menu and open it from the orb.
-5. **Recorded gestures:** record a swipe, add it to the menu, run it over another app; delete it and
-   check it disappears from the menu / tap slots.
-6. **Menu editor:** add up to 12 items, replace, remove (min 1), swap, reset.
-7. **Quick Settings tile:** add the "Orbit Touch" tile; it shows/hides the orb and says
-   "Service off" when the accessibility service is off.
-8. **App name** shows as "Orbit Touch" on the home screen and in Accessibility settings;
-   the launcher icon matches the orb (may need a launcher refresh).
+Fixed during the test: removing the **last** tile in the menu editor crashed the app
+(`MenuEditor.kt`, the hint text read a stale index while fading out).
+
+Not tested yet: Lock action (can't unlock over adb), menu Reset and the 1-item minimum, the tile's
+"Service off" state.
+
+Note for later: deleting a gesture happens on one tap with no confirmation.
 
 ## Still unchecked from Phase 1+2
 

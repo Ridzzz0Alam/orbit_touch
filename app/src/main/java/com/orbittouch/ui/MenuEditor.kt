@@ -131,11 +131,14 @@ fun MenuEditorCard(
                             else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.size(16.dp),
                         )
+                        // While fading out after a removal, currentSel can point past the end of
+                        // the shorter layout, so look it up safely.
+                        val selectedEntry = currentSel?.let { layout.getOrNull(it) }
                         Text(
-                            if (currentSel == null) {
+                            if (selectedEntry == null) {
                                 "Tap any tile to replace or remove it, or tap two tiles to swap places."
                             } else {
-                                "Selected ${layout[currentSel].label(context).replace('\n', ' ')} — tap another tile to swap."
+                                "Selected ${selectedEntry.label(context).replace('\n', ' ')} — tap another tile to swap."
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = if (isSelecting) MaterialTheme.colorScheme.onPrimaryContainer
