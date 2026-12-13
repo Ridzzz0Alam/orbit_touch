@@ -93,7 +93,7 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
   tap = one step, hold = repeat. Tested on the OnePlus 7 and pushed.
 - **Radial menu** (extra, 2026-12-13): iPhone-style ring only (the classic grid was removed in
   0.6.0), holds 1-12 items (`overlay/RadialLayout.kt`); the menu opens next to the orb.
-  Current version: see `CHANGELOG.md` (0.6.2 on 2026-12-13).
+  Current version: see `CHANGELOG.md` (0.6.4 on 2026-12-13; ring size follows the item count).
 - **Phase 4 — Staying alive:** watchdog notification if the accessibility service gets disabled;
   `POST_NOTIFICATIONS`; boot check; guide screen for Samsung "Never sleeping apps" and OnePlus battery settings.
 - **Phase 5 — Settings:** built so far: menu editor (1-12 items, add/replace/remove/swap), orb size,

@@ -45,6 +45,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -303,6 +304,7 @@ private fun MenuRadialPreview(
                     isSelected = selected == i,
                     dimmed = selected != null && selected != i,
                     centerHighlight = layout.size > 1,
+                    cellDp = cellSize.value,
                     modifier = Modifier.size(cellSize),
                     onClick = { onTileClick(i) },
                 )
@@ -315,6 +317,7 @@ private fun MenuRadialPreview(
                     isSelected = selected == i,
                     dimmed = selected != null && selected != i,
                     centerHighlight = false,
+                    cellDp = cellSize.value,
                     modifier = Modifier
                         .offset(x = (radius * cos(angle)).dp, y = (radius * sin(angle)).dp)
                         .size(cellSize),
@@ -331,11 +334,16 @@ private fun RadialTile(
     isSelected: Boolean,
     dimmed: Boolean,
     centerHighlight: Boolean,
+    cellDp: Float,
     modifier: Modifier,
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
     val label = remember(entry) { entry.label(context) }
+    val tile = RadialLayout.tile(cellDp)
+    // Label sizes are in dp (fixed tile), converted for Text, which takes sp.
+    val textSize = with(LocalDensity.current) { tile.textDp.dp.toSp() }
+    val lineHeight = with(LocalDensity.current) { tile.lineDp.dp.toSp() }
 
     val tileScale by animateFloatAsState(
         targetValue = when {
@@ -371,29 +379,29 @@ private fun RadialTile(
             .scale(tileScale)
             .clip(RoundedCornerShape(18.dp))
             .clickable(onClick = onClick)
-            .padding(2.dp),
+            .padding(1.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(tile.discDp.dp)
                 .clip(CircleShape)
                 .background(discBg)
                 .border(if (isSelected) 2.dp else 1.dp, discBorder, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
-            EntryIcon(entry, Modifier.size(22.dp))
+            EntryIcon(entry, Modifier.size(tile.iconDp.dp))
         }
         Text(
             label,
             color = if (dimmed) Color.White.copy(alpha = 0.68f) else Color.White,
-            fontSize = 10.sp,
+            fontSize = textSize,
             textAlign = TextAlign.Center,
-            lineHeight = 12.sp,
+            lineHeight = lineHeight,
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 3.dp),
+            modifier = Modifier.padding(top = tile.gapDp.dp),
         )
     }
 }

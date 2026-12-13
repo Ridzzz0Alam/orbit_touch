@@ -15,6 +15,20 @@ reported "1.0".
 
 ---
 
+## 0.6.4 — 2026-12-13 (versionCode 14)
+- Changed: the menu's size now follows how many items it has. With a few items it's a small ring;
+  each item you add makes the ring a bit bigger, up to nearly the screen's width with 12. The tiles
+  stay full size the whole time (before, the ring was always the same size and the tiles shrank
+  with 10–12 items). The Device submenu, with 11 controls, uses the big ring. The menu editor
+  preview grows and shrinks the same way.
+
+## 0.6.3 — 2026-12-13 (versionCode 13)
+- Fixed: with 10–12 items in the ring (and in the full Device submenu), two-line names like
+  "Eye comfort", "Mobile data" and "Control Center" lost their second line. The icon circle and
+  text now shrink a little along with the tiles, so both lines always fit. The menu editor preview
+  got the same fix. Labels also no longer grow with the phone's font size setting, since the tiles
+  have a fixed size.
+
 ## 0.6.2 — 2026-12-13 (versionCode 12)
 - New: "Eye comfort" (blue light filter) in the Device submenu, and available for the main menu and
   the orb's taps. It opens the phone's own page with the on/off switch at the top: "Eye comfort

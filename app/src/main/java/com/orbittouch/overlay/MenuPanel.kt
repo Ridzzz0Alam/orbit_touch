@@ -11,6 +11,7 @@ import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
 import android.text.TextUtils
+import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
@@ -78,6 +79,8 @@ class MenuPanel(
     private var targetWidth = 0
     private var targetHeight = 0
     private var dismissing = false
+    /** Tile size of the ring being built; sizes each tile's icon and label. */
+    private var cellDp = 76f
 
     var isShowing = false
         private set
@@ -305,11 +308,13 @@ class MenuPanel(
         val spec = RadialLayout.forCount(count)
         val full = dp(spec.panelDp)
         val bounds = windowManager.currentWindowMetrics.bounds
-        val size = min(full, min(bounds.width(), bounds.height()) - dp(16f)).coerceAtLeast(dp(220f))
+        // Never larger than its natural size; shrunk only if the screen is too narrow for it.
+        val size = min(full, min(bounds.width(), bounds.height()) - dp(16f))
         setPanelSize(size, size)
 
         val scale = size.toFloat() / full
         val cellSize = (dp(spec.cellDp) * scale).roundToInt()
+        cellDp = cellSize / density
         val radius = dp(spec.ringRadiusDp) * scale
         val cx = size / 2f
         val cy = size / 2f
@@ -407,8 +412,9 @@ class MenuPanel(
             cornerRadius = dp(38).toFloat()
             setColor(Color.WHITE)
         }
-        val iconDiscSize = dp(42)
-        val iconSize = dp(24)
+        val tile = RadialLayout.tile(cellDp)
+        val iconDiscSize = dp(tile.discDp)
+        val iconSize = dp(tile.iconDp)
 
         val iconHolder = FrameLayout(context).apply {
             if (centerHighlight) {
@@ -445,18 +451,19 @@ class MenuPanel(
                 TextView(context).apply {
                     text = label
                     setTextColor(0xF0FFFFFF.toInt())
-                    textSize = 10.5f
+                    // dp, not sp: the tile has a fixed size, so the label must too.
+                    setTextSize(TypedValue.COMPLEX_UNIT_DIP, tile.textDp)
+                    includeFontPadding = false
+                    lineHeight = dp(tile.lineDp)
                     gravity = Gravity.CENTER
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
                 },
                 LinearLayout.LayoutParams(
-                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                 ).apply {
-                    topMargin = dp(4)
-                    marginStart = dp(2)
-                    marginEnd = dp(2)
+                    topMargin = dp(tile.gapDp)
                 },
             )
         }
