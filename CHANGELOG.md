@@ -15,6 +15,34 @@ reported "1.0".
 
 ---
 
+## 0.6.7 — 2026-12-13 (versionCode 17)
+- Changed back: the menu's opening and closing animation is exactly as it was in 0.6.4 again.
+  You preferred the original look over the reworked animation of 0.6.5 and 0.6.6, so both of
+  those changes (including the faster start from 0.6.6) were undone.
+
+## 0.6.6 — 2026-12-13 (versionCode 16)
+- Faster: the menu now starts opening sooner after you tap the orb. Measured on the OnePlus 7:
+  from 160–290 ms down to about 90–130 ms.
+  - The menu's tiles are prepared ahead of time and reused, instead of being rebuilt on every
+    tap. They're refreshed quietly a moment after the menu closes, and right away when you change
+    the menu, so renamed apps and gestures still show up.
+  - The menu's window is created once and then only shown and hidden, instead of being created
+    and thrown away every time. While hidden it isn't drawn, doesn't catch touches, and uses
+    almost no memory.
+- Note: if a double-tap action is set, a single tap still waits for the "Double-tap window"
+  time (in settings) to make sure no second tap is coming.
+
+## 0.6.5 — 2026-12-13 (versionCode 15)
+- Fixed: opening and closing the menu stuttered on the OnePlus 7. Measured there before → after:
+  the slowest frames went from about 100 ms to about 16–20 ms (smooth 60 frames a second).
+  - The animation now starts only once the menu is really on screen, so it no longer jumps ahead.
+  - The orb is no longer hidden in a way that made Android rebuild its window mid-animation; it
+    stays under the growing menu and is turned see-through once the menu is fully open.
+  - When closing, the orb comes back under the shrinking menu before the menu goes away, so there
+    is no blank moment.
+  - The menu is drawn once and then just scaled while it moves, instead of being redrawn on every
+    frame; the tiles grow together with the menu instead of fading in separately.
+
 ## 0.6.4 — 2026-12-13 (versionCode 14)
 - Changed: the menu's size now follows how many items it has. With a few items it's a small ring;
   each item you add makes the ring a bit bigger, up to nearly the screen's width with 12. The tiles

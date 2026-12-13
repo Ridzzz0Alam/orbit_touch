@@ -4,11 +4,25 @@ Last updated: 2026-12-13. Read this first when picking the project back up, toge
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.5.0 (versionCode 9)**, installed on both the OnePlus 7 and the S23 Ultra.
+**Current version: 0.6.7 (versionCode 17)**, installed on both the OnePlus 7 and the S23 Ultra.
 
 ## Where we stopped (2026-12-13)
 
-Paused by the owner after 0.5.0 (menu opens next to the orb) was confirmed on both phones. Everything is pushed.
+Paused by the owner after 0.6.7 was confirmed on both phones. Everything is pushed.
+
+Done on 2026-12-13 after 0.5.0 (all confirmed on both phones, see `CHANGELOG.md`):
+- 0.6.0: classic grid removed; the iPhone-style ring holds 1-12 items (`overlay/RadialLayout.kt`).
+- 0.6.1-0.6.2: Mobile data, Location and Eye comfort in the Device submenu (they open the
+  system switch; apps can't flip these directly). Samsung's Eye comfort page needs the normal
+  permission `com.samsung.android.permission.SEC_EYECOMFORT_BROADCAST` (in the manifest).
+- 0.6.3-0.6.4: labels never cut off; the ring/menu size follows the number of items.
+- 0.6.5-0.6.6: reworked open/close animation and faster opening — the owner disliked the look,
+  so 0.6.7 restored the original animation (menu code identical to 0.6.4). Don't change the
+  animation again unless the owner asks.
+- Version rule from now on: each update moves only the last digit (0.6.7 → 0.6.8 … 0.6.9 → 0.7.0).
+- Turned down: auto-tapping Quick Settings tiles (would need reading the screen).
+- Known: after a reinstall the S23 can leave the accessibility service stuck "binding" (no orb);
+  turning Orbit Touch off and on in Accessibility settings fixes it.
 Next up (when the owner says so): **Phase 4 — Staying alive**. Before that, a few small checks are
 still open (see "Not tested yet" and "Still unchecked" below).
 
@@ -34,7 +48,7 @@ still open (see "Not tested yet" and "Still unchecked" below).
 ## Samsung S23 Ultra
 
 - Debug build installed over wireless debugging (found via `adb mdns services`, model SM-S918B).
-- 2026-12-13: has the same build as the OnePlus (0.4.1). Tested there: radial menu, switching
+- 2026-12-13: has the same build as the OnePlus (now 0.6.7; earlier 0.4.1). Tested there: radial menu, switching
   between Notifications and Quick Settings, double tap.
 - The app shows "2 of 3 permissions enabled" on the S23 — check which one is missing.
 - When both phones are connected, every adb command needs `-s <serial>`, and install with
