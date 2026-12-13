@@ -73,3 +73,5 @@ Phone-specific extras:
 
 Phases 1 and 2 (orb and menu) are done. Most of Phases 3 and 5 are built and waiting for testing.
 See [PROGRESS.md](PROGRESS.md) for details and what's next.
+
+Version history: see [CHANGELOG.md](CHANGELOG.md).

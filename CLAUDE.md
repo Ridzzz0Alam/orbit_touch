@@ -14,6 +14,10 @@
   messages, so no AI account ever appears as a co-author or in the GitHub contributors list.
 - **Commit and push after every completed phase** (see Roadmap), once the build passes and the owner
   has confirmed the phase's checks on the phone. Never force-push.
+- **Every update gets a new version.** In the same commit as the change: bump `versionCode` by 1 and
+  `versionName` in `app/build.gradle.kts` (new feature → MINOR, fix/tweak → PATCH), and add an entry
+  at the top of `CHANGELOG.md` (version, date, versionCode, what changed). The changelog will later
+  be shown inside the app, so write entries for the owner, not for developers.
 - Never commit `local.properties`, `build/`, `.gradle/`, APKs, keystores or secrets.
 
 ## What the app is
@@ -86,6 +90,8 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
 - **Floating volume buttons** (extra, 2026-12-13): optional movable + / − bar
   (`overlay/VolumeButtons.kt`), snaps to an edge, fades like the orb, remembers its position,
   tap = one step, hold = repeat. Tested on the OnePlus 7 and pushed.
+- **Radial menu** (extra, 2026-12-13): iPhone-style ring (default) or classic grid, switch in the
+  menu editor. Current version: see `CHANGELOG.md` (0.4.1 on 2026-12-13).
 - **Phase 4 — Staying alive:** watchdog notification if the accessibility service gets disabled;
   `POST_NOTIFICATIONS`; boot check; guide screen for Samsung "Never sleeping apps" and OnePlus battery settings.
 - **Phase 5 — Settings:** built so far: menu editor (1-12 items, add/replace/remove/swap), orb size,

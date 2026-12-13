@@ -1,7 +1,16 @@
 # Orbit Touch — progress log
 
 Last updated: 2026-12-13. Read this first when picking the project back up, together with
-`CLAUDE.md` / `AGENTS.md` (rules for agents) and `README.md` (overview).
+`CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
+(every update with its version).
+
+**Current version: 0.4.1 (versionCode 8)**, installed on both the OnePlus 7 and the S23 Ultra.
+
+## Where we stopped (2026-12-13)
+
+Paused by the owner after the double-tap fix was confirmed on both phones. Everything is pushed.
+Next up (when the owner says so): **Phase 4 — Staying alive**. Before that, a few small checks are
+still open (see "Not tested yet" and "Still unchecked" below).
 
 ## Where things stand
 
@@ -11,6 +20,7 @@ Last updated: 2026-12-13. Read this first when picking the project back up, toge
 | 3 | Gestures & actions | ✅ Tested on the OnePlus 7 (2026-12-13); pinch / multi-finger gestures not done |
 | 4 | Staying alive | ⬜ Not started |
 | 5 | Settings | 🟡 Built parts tested on the OnePlus 7 (2026-12-13); "hide orb in chosen apps" not done |
+| extra | Floating volume buttons, radial menu, redesigned app | ✅ Tested on both phones (2026-12-13) |
 
 ## Done and confirmed on the OnePlus 7
 
@@ -21,11 +31,16 @@ Last updated: 2026-12-13. Read this first when picking the project back up, toge
 - "Show orb" switch turns the orb off and on.
 - Accessibility service enabled, battery whitelist set, standby bucket exempted.
 
-## Samsung S23 Ultra (2026-12-12)
+## Samsung S23 Ultra
 
 - Debug build installed over wireless debugging (found via `adb mdns services`, model SM-S918B).
-- Accessibility service enabled; **the orb shows up** on the S23. Nothing else tested there yet.
-- When both phones are connected, every adb command needs `-s <serial>`.
+- 2026-12-13: has the same build as the OnePlus (0.4.1). Tested there: radial menu, switching
+  between Notifications and Quick Settings, double tap.
+- The app shows "2 of 3 permissions enabled" on the S23 — check which one is missing.
+- When both phones are connected, every adb command needs `-s <serial>`, and install with
+  `adb -s <serial> install -r app/build/outputs/apk/debug/app-debug.apk`
+  (`./gradlew installDebug` installs on every connected phone).
+- Samsung's `dumpsys window` prints window positions as `frame=[..]`, not `mFrame=`.
 
 ## Floating volume buttons (2026-12-13)
 
@@ -62,9 +77,18 @@ Not tested yet: Lock action (can't unlock over adb), menu Reset and the 1-item m
 
 Note for later: deleting a gesture happens on one tap with no confirmation.
 
+## Fixed on 2026-12-13 after testing
+
+- Double tap sometimes opened the menu: the window now ends at the second touch-down (0.4.1).
+  Real taps measured 51–92 ms apart on both phones.
+- S23: "Notifications" did nothing while Quick Settings was open (and the reverse): the open panel
+  is closed first, then the requested one opens 600 ms later (0.4.1). Small catch: after the
+  owner closes the panel by swiping, the app may not notice, so the next switch waits 600 ms
+  unnecessarily (still works).
+
 ## Still unchecked from Phase 1+2
 
-- Each of the original 9 menu buttons, especially Screenshot (orb and menu must not be in the image).
+- Menu buttons: all checked on 2026-12-13 except Lock.
 - Rotating the phone keeps the orb on screen and snapped to an edge.
 - Orb still there after 30 min with the screen off, and after a reboot.
 
@@ -92,5 +116,7 @@ Note for later: deleting a gesture happens on one tap with no confirmation.
   `|`-separated tokens (`A:HOME`, `P:<package>`, `G:<gesture id>`); the old comma format is migrated.
 - **Gestures** are stored in screen pixels, so they replay at the same spot; one finger only.
 - **Git:** commit only as the owner, no AI co-author lines, push after each completed phase.
+- **Versions:** every update bumps `versionCode` (+1) and `versionName` in `app/build.gradle.kts`
+  and gets an entry in `CHANGELOG.md` (feature → minor, fix → patch). See `CHANGELOG.md`.
 - `adb` lives at `~/Android/Sdk/platform-tools/adb` (not on PATH). Wireless debugging port changes
   after reboot: `adb connect <ip>:<port>`.
