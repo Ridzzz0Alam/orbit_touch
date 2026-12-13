@@ -14,6 +14,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
@@ -30,8 +31,9 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 /**
- * Full-screen transparent overlay hosting a centered frosted dark rounded-square panel in the
- * style of iPhone's AssistiveTouch.
+ * Full-screen transparent overlay hosting a frosted dark rounded-square panel in the style of
+ * iPhone's AssistiveTouch, placed beside the orb (its side of the screen, its height) so it can be
+ * used one-handed.
  *
  * - Morphs smoothly out of the floating orb's screen position on open and collapses back into it
  *   on close (with instant removal when needed for screenshots, gestures, or rotation).
@@ -94,6 +96,8 @@ class MenuPanel(
         dismissing = false
 
         fillContent(page)
+        val orb = orbBoundsProvider()
+        placeNearOrb(orb)
 
         if (wasAlreadyOpen) {
             // Stay anchored in place like iOS AssistiveTouch; cross-zoom the inner icons.
@@ -116,16 +120,12 @@ class MenuPanel(
             onVisibilityChanged(true)
         }
 
-        val orb = orbBoundsProvider()
-        val screen = windowManager.currentWindowMetrics.bounds
         panel.pivotX = targetWidth / 2f
         panel.pivotY = targetHeight / 2f
 
         if (orb != null && targetWidth > 0 && targetHeight > 0) {
-            val targetCx = screen.width() / 2f
-            val targetCy = screen.height() / 2f
-            panel.translationX = orb.exactCenterX() - targetCx
-            panel.translationY = orb.exactCenterY() - targetCy
+            panel.translationX = orb.exactCenterX() - panelCenterX()
+            panel.translationY = orb.exactCenterY() - panelCenterY()
             panel.scaleX = (orb.width().toFloat() / targetWidth).coerceIn(0.14f, 1f)
             panel.scaleY = (orb.height().toFloat() / targetHeight).coerceIn(0.14f, 1f)
             panel.alpha = 0.92f
@@ -179,7 +179,6 @@ class MenuPanel(
         content.animate().cancel()
 
         val orb = orbBoundsProvider()
-        val screen = windowManager.currentWindowMetrics.bounds
         panel.pivotX = targetWidth / 2f
         panel.pivotY = targetHeight / 2f
 
@@ -194,11 +193,9 @@ class MenuPanel(
             .setInterpolator(closeInterpolator)
 
         if (orb != null && targetWidth > 0 && targetHeight > 0) {
-            val targetCx = screen.width() / 2f
-            val targetCy = screen.height() / 2f
             anim
-                .translationX(orb.exactCenterX() - targetCx)
-                .translationY(orb.exactCenterY() - targetCy)
+                .translationX(orb.exactCenterX() - panelCenterX())
+                .translationY(orb.exactCenterY() - panelCenterY())
                 .scaleX((orb.width().toFloat() / targetWidth).coerceIn(0.14f, 1f))
                 .scaleY((orb.height().toFloat() / targetHeight).coerceIn(0.14f, 1f))
                 .alpha(0.85f)
@@ -260,7 +257,7 @@ class MenuPanel(
                 FrameLayout.LayoutParams(
                     ViewGroup.LayoutParams.WRAP_CONTENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT,
-                    Gravity.CENTER,
+                    Gravity.TOP or Gravity.START,
                 ),
             )
         }
@@ -451,6 +448,47 @@ class MenuPanel(
             panel.layoutParams = lp
         }
     }
+
+    /**
+     * Puts the panel beside the orb for one-handed use: on the orb's side of the screen, centred on
+     * the orb's height, kept clear of the status and navigation bars. Centred if the orb is unknown.
+     */
+    private fun placeNearOrb(orb: Rect?) {
+        val metrics = windowManager.currentWindowMetrics
+        val screen = metrics.bounds
+        val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+            WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+        )
+        val margin = dp(8)
+        val minLeft = insets.left + margin
+        val maxLeft = (screen.width() - insets.right - margin - targetWidth).coerceAtLeast(minLeft)
+        val minTop = insets.top + margin
+        val maxTop = (screen.height() - insets.bottom - margin - targetHeight).coerceAtLeast(minTop)
+
+        val left: Int
+        val top: Int
+        if (orb == null) {
+            left = (screen.width() - targetWidth) / 2
+            top = (screen.height() - targetHeight) / 2
+        } else {
+            left = if (orb.exactCenterX() < screen.width() / 2f) minLeft else maxLeft
+            top = (orb.exactCenterY() - targetHeight / 2f).roundToInt()
+        }
+        val lp = panel.layoutParams as FrameLayout.LayoutParams
+        val newLeft = left.coerceIn(minLeft, maxLeft)
+        val newTop = top.coerceIn(minTop, maxTop)
+        if (lp.leftMargin != newLeft || lp.topMargin != newTop) {
+            lp.leftMargin = newLeft
+            lp.topMargin = newTop
+            panel.layoutParams = lp
+        }
+    }
+
+    private fun panelCenterX(): Float =
+        (panel.layoutParams as FrameLayout.LayoutParams).leftMargin + targetWidth / 2f
+
+    private fun panelCenterY(): Float =
+        (panel.layoutParams as FrameLayout.LayoutParams).topMargin + targetHeight / 2f
 
     private fun iconFor(entry: MenuEntry): Drawable = when (entry) {
         is MenuEntry.Action -> GlyphDrawable(entry.action.pathData, Color.WHITE)

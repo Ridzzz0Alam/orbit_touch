@@ -15,6 +15,11 @@ reported "1.0".
 
 ---
 
+## 0.5.0 — 2026-12-13 (versionCode 9)
+- Changed: the menu now opens next to the orb instead of in the middle of the screen — on the orb's
+  side, at the orb's height, kept clear of the status and navigation bars — so it can be used
+  one-handed. It still grows out of the orb and shrinks back into it.
+
 ## 0.4.1 — 2026-12-13 (versionCode 8)
 Commit `7a1f469`, version number set in the following commit.
 - Fixed: double tap sometimes opened the menu instead of running its action. The double-tap window

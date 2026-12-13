@@ -91,7 +91,7 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
   (`overlay/VolumeButtons.kt`), snaps to an edge, fades like the orb, remembers its position,
   tap = one step, hold = repeat. Tested on the OnePlus 7 and pushed.
 - **Radial menu** (extra, 2026-12-13): iPhone-style ring (default) or classic grid, switch in the
-  menu editor. Current version: see `CHANGELOG.md` (0.4.1 on 2026-12-13).
+  menu editor. Current version: see `CHANGELOG.md` (0.5.0 on 2026-12-13); the menu opens next to the orb.
 - **Phase 4 — Staying alive:** watchdog notification if the accessibility service gets disabled;
   `POST_NOTIFICATIONS`; boot check; guide screen for Samsung "Never sleeping apps" and OnePlus battery settings.
 - **Phase 5 — Settings:** built so far: menu editor (1-12 items, add/replace/remove/swap), orb size,

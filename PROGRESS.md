@@ -4,11 +4,11 @@ Last updated: 2026-12-13. Read this first when picking the project back up, toge
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.4.1 (versionCode 8)**, installed on both the OnePlus 7 and the S23 Ultra.
+**Current version: 0.5.0 (versionCode 9)**, installed on both the OnePlus 7 and the S23 Ultra.
 
 ## Where we stopped (2026-12-13)
 
-Paused by the owner after the double-tap fix was confirmed on both phones. Everything is pushed.
+Paused by the owner after 0.5.0 (menu opens next to the orb) was confirmed on both phones. Everything is pushed.
 Next up (when the owner says so): **Phase 4 — Staying alive**. Before that, a few small checks are
 still open (see "Not tested yet" and "Still unchecked" below).
 
