@@ -38,6 +38,7 @@ class OrbitAccessibilityService : AccessibilityService() {
     private var hiddenForLockScreen = false
     private var hiddenByUser = false
     private var hiddenForMenu = false
+    private var systemUiInFront = false // last window that came to the front belongs to System UI
 
     /** Reacts to changes from the settings screen or the Quick Settings tile, immediately. */
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -214,6 +215,16 @@ class OrbitAccessibilityService : AccessibilityService() {
                 }, 250)
             }
 
+            // Samsung ignores "open notifications" while Quick Settings is pulled down (and
+            // vice versa), so close the system panel first, then open the one asked for.
+            systemUiInFront && (action == OrbAction.NOTIFICATIONS || action == OrbAction.QUICK_SETTINGS) -> {
+                panel.dismiss(animate = true)
+                Log.d(TAG, "System panel open: closing it before ${action.name}")
+                performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                // Wait for the panel to finish closing; a request sent mid-animation is ignored.
+                handler.postDelayed({ perform(entry) }, 600)
+            }
+
             else -> {
                 panel.dismiss(animate = true)
                 // Small delay lets the collapse start before e.g. Recents animates in.
@@ -234,6 +245,12 @@ class OrbitAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Remember whether System UI (notification shade / Quick Settings) is in front. Our own
+        // overlays also send events; they say nothing about what is underneath, so skip them.
+        val pkg = event?.packageName?.toString()
+        if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != null && pkg != packageName) {
+            systemUiInFront = pkg == SYSTEM_UI
+        }
         // Backup for a missed USER_PRESENT: any window change after unlocking brings the orb back.
         if (hiddenForLockScreen && !isKeyguardLocked()) setLockScreenHidden(false)
         // Later: hide the orb in chosen apps (e.g. games).
@@ -270,5 +287,6 @@ class OrbitAccessibilityService : AccessibilityService() {
 
     companion object {
         private const val TAG = "OrbitTouch"
+        private const val SYSTEM_UI = "com.android.systemui"
     }
 }

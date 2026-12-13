@@ -10,6 +10,7 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.view.Gravity
 import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
@@ -20,6 +21,8 @@ import android.view.WindowManager
 import android.view.animation.OvershootInterpolator
 import kotlin.math.hypot
 import kotlin.math.roundToInt
+
+private const val TAG = "OrbitTouch"
 
 /** How the orb looks and which touches it listens for. */
 data class OrbTouchConfig(
@@ -54,7 +57,10 @@ class FloatingOrb(
     private val handler = Handler(Looper.getMainLooper())
 
     // With double tap on, a single tap waits for the double-tap window; a second tap cancels it.
-    private val singleTapRunnable = Runnable { onSingleTap() }
+    private val singleTapRunnable = Runnable {
+        if (config.doubleTapEnabled) Log.d(TAG, "Single tap: no second touch within ${config.doubleTapWindowMs} ms")
+        onSingleTap()
+    }
     private val longPressRunnable = Runnable {
         longPressFired = true
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
@@ -94,6 +100,8 @@ class FloatingOrb(
     private var startY = 0
     private var dragging = false
     private var longPressFired = false
+    private var secondTap = false // this touch started inside the double-tap window
+    private var lastTapUpTime = 0L
 
     var isShowing = false
         private set
@@ -178,7 +186,20 @@ class FloatingOrb(
                 startY = params.y
                 dragging = false
                 longPressFired = false
-                if (config.longPressEnabled) handler.postDelayed(longPressRunnable, longPressTimeout)
+                // Like Android's own double-tap detection, the window runs from the first tap's
+                // lift to the second tap's touch-down. Waiting for the second lift instead made
+                // ordinary double taps miss the window and open the menu.
+                secondTap = config.doubleTapEnabled && handler.hasCallbacks(singleTapRunnable)
+                if (secondTap) {
+                    handler.removeCallbacks(singleTapRunnable)
+                    Log.d(TAG, "Double tap: second touch ${event.eventTime - lastTapUpTime} ms after the first")
+                } else {
+                    val sinceLastTap = event.eventTime - lastTapUpTime
+                    if (config.doubleTapEnabled && sinceLastTap < 1000) {
+                        Log.d(TAG, "Touch $sinceLastTap ms after the previous tap (too late for the ${config.doubleTapWindowMs} ms double-tap window)")
+                    }
+                    if (config.longPressEnabled) handler.postDelayed(longPressRunnable, longPressTimeout)
+                }
             }
 
             MotionEvent.ACTION_MOVE -> {
@@ -207,7 +228,7 @@ class FloatingOrb(
                     dragging -> snapToEdge(animate = true)
                     else -> {
                         v.performClick()
-                        onTapUp()
+                        onTapUp(event.eventTime)
                     }
                 }
                 scheduleFade()
@@ -224,16 +245,18 @@ class FloatingOrb(
         return true
     }
 
-    private fun onTapUp() {
-        if (!config.doubleTapEnabled) {
-            onSingleTap() // No double tap configured, so no need to wait.
-            return
-        }
-        if (handler.hasCallbacks(singleTapRunnable)) {
-            handler.removeCallbacks(singleTapRunnable)
-            onDoubleTap()
-        } else {
-            handler.postDelayed(singleTapRunnable, config.doubleTapWindowMs)
+    private fun onTapUp(upTime: Long) {
+        when {
+            !config.doubleTapEnabled -> onSingleTap() // No double tap configured, so no need to wait.
+            secondTap -> {
+                secondTap = false
+                lastTapUpTime = 0L
+                onDoubleTap()
+            }
+            else -> {
+                lastTapUpTime = upTime
+                handler.postDelayed(singleTapRunnable, config.doubleTapWindowMs)
+            }
         }
     }
 
