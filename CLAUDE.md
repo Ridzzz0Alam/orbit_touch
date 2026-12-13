@@ -83,6 +83,9 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
   mapped to any entry; recorded single-finger gestures replayed via `dispatchGesture()`; app
   shortcuts in the menu; "Device" submenu (volume up/down, mute, flashlight, rotation lock, split
   screen, Wi-Fi, Bluetooth). Not done: multi-finger gestures such as pinch.
+- **Floating volume buttons** (extra, 2026-12-13): optional movable + / − bar
+  (`overlay/VolumeButtons.kt`), snaps to an edge, fades like the orb, remembers its position,
+  tap = one step, hold = repeat. Tested on the OnePlus 7 and pushed.
 - **Phase 4 — Staying alive:** watchdog notification if the accessibility service gets disabled;
   `POST_NOTIFICATIONS`; boot check; guide screen for Samsung "Never sleeping apps" and OnePlus battery settings.
 - **Phase 5 — Settings:** built so far: menu editor (1-12 items, add/replace/remove/swap), orb size,

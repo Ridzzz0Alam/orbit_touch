@@ -20,6 +20,7 @@ import com.orbittouch.actions.OrbAction
 import com.orbittouch.overlay.FloatingOrb
 import com.orbittouch.overlay.MenuPanel
 import com.orbittouch.overlay.OrbTouchConfig
+import com.orbittouch.overlay.VolumeButtons
 import com.orbittouch.util.OrbConfig
 import com.orbittouch.util.OrbSettings
 
@@ -29,6 +30,7 @@ class OrbitAccessibilityService : AccessibilityService() {
     private var orb: FloatingOrb? = null
     private var menu: MenuPanel? = null
     private var runner: ActionRunner? = null
+    private var volumeButtons: VolumeButtons? = null
     private lateinit var config: OrbConfig
 
     // The orb is hidden if any reason applies.
@@ -46,7 +48,11 @@ class OrbitAccessibilityService : AccessibilityService() {
                 applyOrbVisibility()
                 Log.i(TAG, "Orb ${if (hiddenByUser) "turned off" else "turned on"} in settings")
             }
-            in OrbSettings.ORB_KEYS -> orb?.updateConfig(touchConfig(config))
+            OrbSettings.KEY_VOLUME_BUTTONS -> applyVolumeButtons()
+            in OrbSettings.ORB_KEYS -> {
+                orb?.updateConfig(touchConfig(config))
+                volumeButtons?.updateFade(config.idleAlpha, config.fadeDelayMs)
+            }
         }
     }
 
@@ -103,6 +109,7 @@ class OrbitAccessibilityService : AccessibilityService() {
         receiverRegistered = true
         OrbSettings.registerListener(this, settingsListener)
         hiddenByUser = !config.orbEnabled
+        applyVolumeButtons()
         // The service can (re)connect while the phone is locked, e.g. right after a reboot.
         setLockScreenHidden(isKeyguardLocked())
         Log.i(TAG, "Service connected, orb shown")
@@ -127,6 +134,31 @@ class OrbitAccessibilityService : AccessibilityService() {
 
     private fun applyOrbVisibility() {
         orb?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByUser)
+        volumeButtons?.setHidden(hiddenTemporarily || hiddenForLockScreen)
+    }
+
+    /** Shows or removes the floating volume buttons to match their switch in settings. */
+    private fun applyVolumeButtons() {
+        if (config.volumeButtonsEnabled) {
+            if (volumeButtons == null) {
+                val (onRight, y) = OrbSettings.volumeButtonsPosition(this)
+                volumeButtons = VolumeButtons(
+                    this,
+                    getSystemService(WindowManager::class.java),
+                    idleAlpha = config.idleAlpha,
+                    fadeDelayMs = config.fadeDelayMs,
+                    startOnRight = onRight,
+                    initialY = y,
+                    onMoved = { right, newY -> OrbSettings.setVolumeButtonsPosition(this, right, newY) },
+                ).also { it.show() }
+                applyOrbVisibility()
+                Log.i(TAG, "Volume buttons shown")
+            }
+        } else if (volumeButtons != null) {
+            volumeButtons?.remove()
+            volumeButtons = null
+            Log.i(TAG, "Volume buttons removed")
+        }
     }
 
     private fun setHiddenTemporarily(hidden: Boolean) {
@@ -188,6 +220,7 @@ class OrbitAccessibilityService : AccessibilityService() {
         super.onConfigurationChanged(newConfig)
         menu?.dismiss()
         orb?.onScreenChanged()
+        volumeButtons?.onScreenChanged()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -219,6 +252,8 @@ class OrbitAccessibilityService : AccessibilityService() {
         runner = null
         menu?.dismiss()
         orb?.remove()
+        volumeButtons?.remove()
+        volumeButtons = null
         menu = null
         orb = null
     }

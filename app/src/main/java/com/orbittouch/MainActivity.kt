@@ -4,15 +4,16 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.orbittouch.actions.MenuEntry
 import com.orbittouch.ui.GestureRecorderScreen
+import com.orbittouch.ui.OrbitTouchTheme
 import com.orbittouch.ui.SettingsCallbacks
 import com.orbittouch.ui.SettingsScreen
 import com.orbittouch.ui.SetupState
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
             requestBattery = { startActivity(SetupChecks.ignoreBatteryOptimizationIntent(this)) },
             openWriteSettings = { startActivity(SetupChecks.writeSettingsIntent(this)) },
             setOrbEnabled = { save { OrbSettings.setOrbEnabled(this, it) } },
+            setVolumeButtonsEnabled = { save { OrbSettings.setVolumeButtonsEnabled(this, it) } },
             setTapAction = { key, entry -> save { OrbSettings.setTapAction(this, key, entry) } },
             setDoubleTapMs = { save { OrbSettings.setDoubleTapWindowMs(this, it) } },
             setOrbSizeDp = { save { OrbSettings.setOrbSizeDp(this, it) } },
@@ -54,24 +56,29 @@ class MainActivity : ComponentActivity() {
         )
 
         setContent {
-            val scheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
-            MaterialTheme(colorScheme = scheme) {
-                val current = state ?: return@MaterialTheme
-                if (recording) {
-                    GestureRecorderScreen(
-                        defaultName = GestureStore.nextDefaultName(this),
-                        onSave = { name, points ->
-                            save { GestureStore.add(this, name, points) }
-                            recording = false
-                        },
-                        onCancel = { recording = false },
-                    )
-                } else {
-                    SettingsScreen(
-                        state = current,
-                        adbCommand = "adb shell dumpsys deviceidle whitelist +$packageName",
-                        cb = callbacks,
-                    )
+            OrbitTouchTheme {
+                val current = state ?: return@OrbitTouchTheme
+                AnimatedContent(
+                    targetState = recording,
+                    transitionSpec = { fadeIn() togetherWith fadeOut() },
+                    label = "mainContent",
+                ) { isRecording ->
+                    if (isRecording) {
+                        GestureRecorderScreen(
+                            defaultName = GestureStore.nextDefaultName(this@MainActivity),
+                            onSave = { name, points ->
+                                save { GestureStore.add(this@MainActivity, name, points) }
+                                recording = false
+                            },
+                            onCancel = { recording = false },
+                        )
+                    } else {
+                        SettingsScreen(
+                            state = current,
+                            adbCommand = "adb shell dumpsys deviceidle whitelist +$packageName",
+                            cb = callbacks,
+                        )
+                    }
                 }
             }
         }

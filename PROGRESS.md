@@ -1,6 +1,6 @@
 # Orbit Touch — progress log
 
-Last updated: 2026-12-12. Read this first when picking the project back up, together with
+Last updated: 2026-12-13. Read this first when picking the project back up, together with
 `CLAUDE.md` / `AGENTS.md` (rules for agents) and `README.md` (overview).
 
 ## Where things stand
@@ -26,6 +26,16 @@ Last updated: 2026-12-12. Read this first when picking the project back up, toge
 - Debug build installed over wireless debugging (found via `adb mdns services`, model SM-S918B).
 - Accessibility service enabled; **the orb shows up** on the S23. Nothing else tested there yet.
 - When both phones are connected, every adb command needs `-s <serial>`.
+
+## Floating volume buttons (2026-12-13)
+
+Added to replace a paid volume-button app. Off by default; "Volume Bar" switch on the Orb tab.
+Checked on the OnePlus 7 (via adb taps/drags): drag snaps to the edge and the position is saved and
+restored after a restart; tap +/− changes volume one step; holding repeats; the switch shows/removes
+the bar; gray discs match the orb. Not yet checked: after a real reboot, and on the S23.
+
+The settings app was also redesigned the same day (Orb / Menu / Gestures tabs, new theme in
+`ui/OrbitTheme.kt`); all three tabs open without crashes on the OnePlus 7.
 
 ## Built but not yet tested
 

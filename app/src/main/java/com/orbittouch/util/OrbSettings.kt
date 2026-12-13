@@ -17,6 +17,7 @@ data class OrbConfig(
     val orbSizeDp: Int,
     val idleAlpha: Float,
     val fadeDelayMs: Long,
+    val volumeButtonsEnabled: Boolean,
 )
 
 /**
@@ -37,6 +38,9 @@ object OrbSettings {
     const val KEY_ORB_SIZE_DP = "orb_size_dp"
     const val KEY_IDLE_ALPHA = "idle_alpha"
     const val KEY_FADE_DELAY_MS = "fade_delay_ms"
+    const val KEY_VOLUME_BUTTONS = "volume_buttons_enabled"
+    private const val KEY_VOLUME_ON_RIGHT = "volume_buttons_on_right"
+    private const val KEY_VOLUME_Y = "volume_buttons_y"
 
     const val MIN_MENU_ITEMS = 1
     const val MAX_MENU_ITEMS = 12
@@ -71,6 +75,7 @@ object OrbSettings {
             orbSizeDp = p.getInt(KEY_ORB_SIZE_DP, 56).coerceIn(ORB_SIZE_DP_RANGE),
             idleAlpha = p.getFloat(KEY_IDLE_ALPHA, 0.4f).coerceIn(IDLE_ALPHA_RANGE),
             fadeDelayMs = p.getLong(KEY_FADE_DELAY_MS, 3000L).coerceIn(FADE_DELAY_MS_RANGE),
+            volumeButtonsEnabled = p.getBoolean(KEY_VOLUME_BUTTONS, false),
         )
     }
 
@@ -112,6 +117,23 @@ object OrbSettings {
 
     fun setOrbEnabled(context: Context, enabled: Boolean) {
         prefs(context).edit { putBoolean(KEY_ORB_ENABLED, enabled) }
+    }
+
+    fun setVolumeButtonsEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit { putBoolean(KEY_VOLUME_BUTTONS, enabled) }
+    }
+
+    /** Where the volume bar was last dropped: right edge or not, and its top in pixels (-1 = never moved). */
+    fun volumeButtonsPosition(context: Context): Pair<Boolean, Int> {
+        val p = prefs(context)
+        return p.getBoolean(KEY_VOLUME_ON_RIGHT, false) to p.getInt(KEY_VOLUME_Y, -1)
+    }
+
+    fun setVolumeButtonsPosition(context: Context, onRight: Boolean, y: Int) {
+        prefs(context).edit {
+            putBoolean(KEY_VOLUME_ON_RIGHT, onRight)
+            putInt(KEY_VOLUME_Y, y)
+        }
     }
 
     fun setTapAction(context: Context, key: String, entry: MenuEntry) {
