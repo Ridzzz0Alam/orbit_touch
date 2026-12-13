@@ -14,11 +14,11 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -45,13 +45,13 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orbittouch.actions.MenuEntry
 import com.orbittouch.overlay.MenuPanel
+import com.orbittouch.overlay.RadialLayout
 import com.orbittouch.util.OrbSettings
 import kotlin.math.PI
 import kotlin.math.cos
@@ -64,23 +64,20 @@ private sealed interface PickTarget {
 }
 
 /**
- * Edits the orb's main menu: choose iPhone Radial or Grid layout, tap a tile then another to swap,
+ * Edits the orb's main menu (iPhone-style ring, 1-12 items): tap a tile then another to swap,
  * replace or remove the selected tile, or add new items. Saved immediately.
  */
 @Composable
 fun MenuEditorCard(
     layout: List<MenuEntry>,
-    iosRadialMenu: Boolean,
     onLayoutChange: (List<MenuEntry>) -> Unit,
     onReset: () -> Unit,
-    onIosRadialMenuChange: (Boolean) -> Unit,
 ) {
     val context = LocalContext.current
     var selected by remember { mutableStateOf<Int?>(null) }
     var pickTarget by remember { mutableStateOf<PickTarget?>(null) }
     // The layout can shrink (e.g. a deleted gesture) while a tile is selected.
     val sel = selected?.takeIf { it in layout.indices }
-    val showRadial = iosRadialMenu && layout.size <= MenuPanel.MAX_RADIAL_ITEMS
 
     Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -115,20 +112,6 @@ fun MenuEditorCard(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
                     )
                 }
-            }
-
-            // Style switcher: iPhone Radial vs Classic Grid
-            MenuStyleSegmentedControl(
-                iosRadial = iosRadialMenu,
-                onChange = onIosRadialMenuChange,
-            )
-
-            if (iosRadialMenu && layout.size > MenuPanel.MAX_RADIAL_ITEMS) {
-                Text(
-                    "More than ${MenuPanel.MAX_RADIAL_ITEMS} items automatically use the grid layout; remove items to return to the radial ring.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
             }
 
             // Contextual status hint banner
@@ -186,25 +169,11 @@ fun MenuEditorCard(
                 }
             }
 
-            AnimatedContent(
-                targetState = showRadial,
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "menuPreviewStyle",
-            ) { radial ->
-                if (radial) {
-                    MenuRadialPreview(
-                        layout = layout,
-                        selected = sel,
-                        onTileClick = onTileClick,
-                    )
-                } else {
-                    MenuGrid(
-                        layout = layout,
-                        selected = sel,
-                        onTileClick = onTileClick,
-                    )
-                }
-            }
+            MenuRadialPreview(
+                layout = layout,
+                selected = sel,
+                onTileClick = onTileClick,
+            )
 
             AnimatedContent(
                 targetState = sel != null,
@@ -295,66 +264,19 @@ fun MenuEditorCard(
     }
 }
 
-@Composable
-private fun MenuStyleSegmentedControl(
-    iosRadial: Boolean,
-    onChange: (Boolean) -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
-            .padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        listOf(true to "iPhone Radial", false to "Classic Grid").forEach { (isRadial, title) ->
-            val active = iosRadial == isRadial
-            val bg by animateColorAsState(
-                targetValue = if (active) MaterialTheme.colorScheme.primary
-                else MaterialTheme.colorScheme.surfaceContainerHigh,
-                label = "stylePillBg",
-            )
-            val fg by animateColorAsState(
-                targetValue = if (active) MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
-                label = "stylePillFg",
-            )
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(bg)
-                    .clickable { onChange(isRadial) }
-                    .padding(vertical = 8.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    title,
-                    style = MaterialTheme.typography.labelLarge,
-                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                    color = fg,
-                )
-            }
-        }
-    }
-}
-
-/** Live interactive preview mirroring [MenuPanel]'s iOS radial ring layout. */
+/** Live interactive preview of [MenuPanel]'s ring, using the same [RadialLayout] geometry. */
 @Composable
 private fun MenuRadialPreview(
     layout: List<MenuEntry>,
     selected: Int?,
     onTileClick: (Int) -> Unit,
 ) {
-    val panelSize = 276.dp
-    val cellSize = 72.dp
-    val ringRadiusDp = 95f
+    val spec = RadialLayout.forCount(layout.size)
     val stageBrush = Brush.verticalGradient(
         colors = listOf(Color(0xF524252B), Color(0xF518191E)),
     )
 
-    Box(
+    BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(22.dp))
@@ -362,74 +284,42 @@ private fun MenuRadialPreview(
             .padding(vertical = 18.dp, horizontal = 8.dp),
         contentAlignment = Alignment.Center,
     ) {
+        // Slightly smaller than the real menu, and shrunk further if the card is narrow.
+        val scale = minOf(0.93f, maxWidth.value / spec.panelDp)
+        val cellSize = (spec.cellDp * scale).dp
+        val radius = spec.ringRadiusDp * scale
+
         Box(
             modifier = Modifier
-                .size(panelSize)
+                .size((spec.panelDp * scale).dp)
                 .clip(RoundedCornerShape(32.dp))
                 .background(stageBrush)
                 .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(32.dp)),
             contentAlignment = Alignment.Center,
         ) {
-            when {
-                layout.isEmpty() -> Unit
-                layout.size == 1 -> {
-                    RadialTile(
-                        entry = layout[0],
-                        isSelected = selected == 0,
-                        dimmed = false,
-                        centerHighlight = false,
-                        modifier = Modifier.size(cellSize),
-                        onClick = { onTileClick(0) },
-                    )
-                }
-
-                layout.size == 9 -> {
-                    // Index 4 sits in the center (Home by default); the other 8 form the ring.
-                    RadialTile(
-                        entry = layout[4],
-                        isSelected = selected == 4,
-                        dimmed = selected != null && selected != 4,
-                        centerHighlight = true,
-                        modifier = Modifier.size(cellSize),
-                        onClick = { onTileClick(4) },
-                    )
-                    val ringIndices = layout.indices.filter { it != 4 }
-                    val step = (2.0 * PI) / ringIndices.size
-                    ringIndices.forEachIndexed { pos, layoutIndex ->
-                        val angle = -PI / 2.0 + pos * step
-                        val dx = (ringRadiusDp * cos(angle)).dp
-                        val dy = (ringRadiusDp * sin(angle)).dp
-                        RadialTile(
-                            entry = layout[layoutIndex],
-                            isSelected = selected == layoutIndex,
-                            dimmed = selected != null && selected != layoutIndex,
-                            centerHighlight = false,
-                            modifier = Modifier
-                                .offset(x = dx, y = dy)
-                                .size(cellSize),
-                            onClick = { onTileClick(layoutIndex) },
-                        )
-                    }
-                }
-
-                else -> {
-                    val step = (2.0 * PI) / layout.size
-                    layout.forEachIndexed { index, entry ->
-                        val angle = -PI / 2.0 + index * step
-                        val dx = (ringRadiusDp * cos(angle)).dp
-                        val dy = (ringRadiusDp * sin(angle)).dp
-                        RadialTile(
-                            entry = entry,
-                            isSelected = selected == index,
-                            dimmed = selected != null && selected != index,
-                            centerHighlight = false,
-                            modifier = Modifier
-                                .offset(x = dx, y = dy)
-                                .size(cellSize),
-                            onClick = { onTileClick(index) },
-                        )
-                    }
-                }
+            spec.centerIndex?.let { i ->
+                RadialTile(
+                    entry = layout[i],
+                    isSelected = selected == i,
+                    dimmed = selected != null && selected != i,
+                    centerHighlight = layout.size > 1,
+                    modifier = Modifier.size(cellSize),
+                    onClick = { onTileClick(i) },
+                )
+            }
+            val step = (2.0 * PI) / spec.ringIndices.size.coerceAtLeast(1)
+            spec.ringIndices.forEachIndexed { pos, i ->
+                val angle = -PI / 2.0 + pos * step
+                RadialTile(
+                    entry = layout[i],
+                    isSelected = selected == i,
+                    dimmed = selected != null && selected != i,
+                    centerHighlight = false,
+                    modifier = Modifier
+                        .offset(x = (radius * cos(angle)).dp, y = (radius * sin(angle)).dp)
+                        .size(cellSize),
+                    onClick = { onTileClick(i) },
+                )
             }
         }
     }
@@ -504,111 +394,6 @@ private fun RadialTile(
             maxLines = 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 3.dp),
-        )
-    }
-}
-
-@Composable
-private fun MenuGrid(layout: List<MenuEntry>, selected: Int?, onTileClick: (Int) -> Unit) {
-    val columns = MenuEntry.columnsFor(layout.size)
-    val stageBrush = Brush.verticalGradient(
-        colors = listOf(Color(0xF524252B), Color(0xF518191E)),
-    )
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainerLow)
-            .padding(vertical = 18.dp, horizontal = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier
-                .width((columns * 92 + 20).dp)
-                .clip(RoundedCornerShape(28.dp))
-                .background(stageBrush)
-                .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(28.dp))
-                .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            layout.chunked(columns).forEachIndexed { row, entries ->
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    entries.forEachIndexed { col, entry ->
-                        val index = row * columns + col
-                        MenuTile(
-                            entry = entry,
-                            isSelected = selected == index,
-                            dimmed = selected != null && selected != index,
-                            modifier = Modifier.weight(1f),
-                            onClick = { onTileClick(index) },
-                        )
-                    }
-                    // Keep the last row's tiles the same width as the others.
-                    repeat(columns - entries.size) { Spacer(Modifier.weight(1f)) }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MenuTile(
-    entry: MenuEntry,
-    isSelected: Boolean,
-    dimmed: Boolean,
-    modifier: Modifier,
-    onClick: () -> Unit,
-) {
-    val context = LocalContext.current
-    val label = remember(entry) { entry.label(context) }
-    val shape = RoundedCornerShape(18.dp)
-
-    val tileScale by animateFloatAsState(
-        targetValue = when {
-            isSelected -> 1.06f
-            dimmed -> 0.95f
-            else -> 1f
-        },
-        animationSpec = spring(
-            dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMedium,
-        ),
-        label = "tileScale",
-    )
-    val tileBg by animateColorAsState(
-        targetValue = if (isSelected) Color(0xFF6EB6FF).copy(alpha = 0.24f)
-        else Color.White.copy(alpha = 0.05f),
-        label = "tileBg",
-    )
-    val borderColor by animateColorAsState(
-        targetValue = if (isSelected) Color(0xFF6EB6FF)
-        else Color.White.copy(alpha = 0.06f),
-        label = "tileBorder",
-    )
-
-    Column(
-        modifier = modifier
-            .scale(tileScale)
-            .aspectRatio(1f)
-            .clip(shape)
-            .background(tileBg)
-            .border(if (isSelected) 2.dp else 1.dp, borderColor, shape)
-            .clickable(onClick = onClick)
-            .padding(4.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        EntryIcon(entry, Modifier.size(28.dp))
-        Text(
-            label,
-            color = if (dimmed) Color.White.copy(alpha = 0.72f) else Color.White,
-            fontSize = 11.sp,
-            textAlign = TextAlign.Center,
-            lineHeight = 13.sp,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(top = 5.dp),
         )
     }
 }

@@ -51,7 +51,6 @@ class MainActivity : ComponentActivity() {
             resetOrb = { save { OrbSettings.resetOrb(this) } },
             setMenu = { save { OrbSettings.setMenuLayout(this, it) } },
             resetMenu = { save { OrbSettings.resetMenuLayout(this) } },
-            setIosRadialMenu = { save { OrbSettings.setIosRadialMenu(this, it) } },
             recordGesture = { recording = true },
             deleteGesture = { g ->
                 save {

@@ -18,7 +18,6 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.animation.PathInterpolator
 import android.widget.FrameLayout
-import android.widget.GridLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
@@ -37,8 +36,8 @@ import kotlin.math.sin
  *
  * - Morphs smoothly out of the floating orb's screen position on open and collapses back into it
  *   on close (with instant removal when needed for screenshots, gestures, or rotation).
- * - Supports iOS-style radial ring layout (1–8 around a circle, 9 with the middle entry in the
- *   center, and Device submenu with a centered Back button) as well as a classic grid layout.
+ * - iOS-style radial ring (see [RadialLayout]): 1–8 around a circle, 9–12 with the fifth entry in
+ *   the centre; the Device submenu has a centred Back button.
  */
 class MenuPanel(
     private val context: Context,
@@ -46,8 +45,6 @@ class MenuPanel(
     private val onEntry: (MenuEntry) -> Unit,
     /** Current main-menu entries, read each time the menu opens so edits from settings apply. */
     private val layoutProvider: () -> List<MenuEntry>,
-    /** Whether to use the iOS-style radial ring (true) or classic grid (false). */
-    private val radialStyleProvider: () -> Boolean,
     /** Current orb bounds in screen pixels, used to morph smoothly from/to the orb. */
     private val orbBoundsProvider: () -> Rect?,
     /** Notified when the panel becomes visible or finishes disappearing, so the orb hides/shows. */
@@ -57,6 +54,7 @@ class MenuPanel(
 
     private val density = context.resources.displayMetrics.density
     private fun dp(value: Int): Int = (value * density).roundToInt()
+    private fun dp(value: Float): Int = (value * density).roundToInt()
 
     private val openInterpolator = PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)
     private val closeInterpolator = PathInterpolator(0.4f, 0f, 0.2f, 1f)
@@ -266,129 +264,63 @@ class MenuPanel(
     /** Rebuilt on every open: cheap (at most 12 cells) and picks up renamed apps/gestures. */
     private fun fillContent(page: Page) {
         content.removeAllViews()
-        val useRadial = radialStyleProvider()
-
         when (page) {
             Page.MAIN -> {
                 val entries = layoutProvider().filter { it.isAvailable(context) }
-                if (useRadial && entries.size <= MAX_RADIAL_ITEMS) {
-                    fillRadialMain(entries)
-                } else {
-                    val cells = entries.map { entry ->
-                        buildCell(entry.label(context), iconFor(entry)) { onEntry(entry) }
-                    }
-                    fillGrid(cells)
+                fillRadial(entries.size) { index, centre ->
+                    val e = entries[index]
+                    buildCell(e.label(context), iconFor(e), centerHighlight = centre) { onEntry(e) }
                 }
             }
 
             Page.DEVICE -> {
-                if (useRadial) {
-                    fillRadialDevice()
-                } else {
-                    val cells = OrbAction.DEVICE_LAYOUT.map { action ->
+                // Back in the centre, the device controls ringed around it.
+                val actions = OrbAction.DEVICE_LAYOUT
+                val back = minOf(RadialLayout.CENTER_INDEX, actions.size)
+                val items = actions.toMutableList<OrbAction?>().apply { add(back, null) }
+                fillRadial(items.size) { index, _ ->
+                    val action = items[index]
+                    if (action == null) {
+                        buildCell(
+                            "Back",
+                            GlyphDrawable(OrbAction.BACK.pathData, Color.WHITE),
+                            centerHighlight = true,
+                        ) { open(Page.MAIN) }
+                    } else {
                         val entry = MenuEntry.Action(action)
                         buildCell(action.label, GlyphDrawable(action.pathData, Color.WHITE)) {
                             onEntry(entry)
                         }
-                    } + buildCell("Back", GlyphDrawable(OrbAction.BACK.pathData, Color.WHITE)) {
-                        open(Page.MAIN)
                     }
-                    fillGrid(cells)
                 }
             }
         }
     }
 
-    /** Classic iOS AssistiveTouch radial layout: 1 centered, 2–8 on a ring, 9 = 8 ring + center. */
-    private fun fillRadialMain(entries: List<MenuEntry>) {
-        val radialSize = computeRadialSize()
-        setPanelSize(radialSize, radialSize)
+    /**
+     * iPhone AssistiveTouch ring for [count] items (see [RadialLayout]); [cellFor] builds the view
+     * for an item index, told whether it sits in the centre.
+     */
+    private fun fillRadial(count: Int, cellFor: (index: Int, centre: Boolean) -> View) {
+        val spec = RadialLayout.forCount(count)
+        val full = dp(spec.panelDp)
+        val bounds = windowManager.currentWindowMetrics.bounds
+        val size = min(full, min(bounds.width(), bounds.height()) - dp(16f)).coerceAtLeast(dp(220f))
+        setPanelSize(size, size)
 
-        val scale = radialSize.toFloat() / dp(RADIAL_PANEL_DP).toFloat()
-        val cellSize = (dp(RADIAL_CELL_DP) * scale).roundToInt()
-        val ringRadius = dp(RADIAL_RING_DP) * scale
-        val cx = radialSize / 2f
-        val cy = radialSize / 2f
+        val scale = size.toFloat() / full
+        val cellSize = (dp(spec.cellDp) * scale).roundToInt()
+        val radius = dp(spec.ringRadiusDp) * scale
+        val cx = size / 2f
+        val cy = size / 2f
 
-        when {
-            entries.isEmpty() -> Unit
-            entries.size == 1 -> {
-                val e = entries.first()
-                addRadialCell(
-                    buildCell(e.label(context), iconFor(e), radial = true) { onEntry(e) },
-                    cx, cy, cellSize,
-                )
-            }
-
-            entries.size == 9 -> {
-                // Keep the middle entry (Home by default) in the dead center, 8 others around it.
-                val centerEntry = entries[4]
-                addRadialCell(
-                    buildCell(
-                        centerEntry.label(context),
-                        iconFor(centerEntry),
-                        radial = true,
-                        centerHighlight = true,
-                    ) { onEntry(centerEntry) },
-                    cx, cy, cellSize,
-                )
-                val ringEntries = entries.filterIndexed { i, _ -> i != 4 }
-                placeRing(ringEntries, cx, cy, ringRadius, cellSize) { entry ->
-                    buildCell(entry.label(context), iconFor(entry), radial = true) { onEntry(entry) }
-                }
-            }
-
-            else -> {
-                placeRing(entries, cx, cy, ringRadius, cellSize) { entry ->
-                    buildCell(entry.label(context), iconFor(entry), radial = true) { onEntry(entry) }
-                }
-            }
-        }
-    }
-
-    /** iOS Device submenu: Back button in the center with the 8 device controls ringed around it. */
-    private fun fillRadialDevice() {
-        val radialSize = computeRadialSize()
-        setPanelSize(radialSize, radialSize)
-
-        val scale = radialSize.toFloat() / dp(RADIAL_PANEL_DP).toFloat()
-        val cellSize = (dp(RADIAL_CELL_DP) * scale).roundToInt()
-        val ringRadius = dp(RADIAL_RING_DP) * scale
-        val cx = radialSize / 2f
-        val cy = radialSize / 2f
-
-        addRadialCell(
-            buildCell(
-                label = "Back",
-                icon = GlyphDrawable(OrbAction.BACK.pathData, Color.WHITE),
-                radial = true,
-                centerHighlight = true,
-            ) { open(Page.MAIN) },
-            cx, cy, cellSize,
-        )
-
-        placeRing(OrbAction.DEVICE_LAYOUT, cx, cy, ringRadius, cellSize) { action ->
-            val entry = MenuEntry.Action(action)
-            buildCell(action.label, GlyphDrawable(action.pathData, Color.WHITE), radial = true) {
-                onEntry(entry)
-            }
-        }
-    }
-
-    private fun <T> placeRing(
-        items: List<T>,
-        cx: Float,
-        cy: Float,
-        radius: Float,
-        cellSize: Int,
-        viewFactory: (T) -> View,
-    ) {
-        val step = (2.0 * PI) / items.size
-        items.forEachIndexed { index, item ->
-            val angle = -PI / 2.0 + index * step
+        spec.centerIndex?.let { addRadialCell(cellFor(it, true), cx, cy, cellSize) }
+        val step = (2.0 * PI) / spec.ringIndices.size.coerceAtLeast(1)
+        spec.ringIndices.forEachIndexed { pos, index ->
+            val angle = -PI / 2.0 + pos * step
             val x = cx + (radius * cos(angle)).toFloat()
             val y = cy + (radius * sin(angle)).toFloat()
-            addRadialCell(viewFactory(item), x, y, cellSize)
+            addRadialCell(cellFor(index, false), x, y, cellSize)
         }
     }
 
@@ -401,41 +333,6 @@ class MenuPanel(
                 topMargin = (centerY - cellSize / 2f).roundToInt()
             },
         )
-    }
-
-    private fun fillGrid(cells: List<View>) {
-        val pad = dp(14)
-        val cellPx = dp(86)
-        val cols = MenuEntry.columnsFor(cells.size)
-        val rows = (cells.size + cols - 1) / cols
-        setPanelSize(cols * cellPx + pad * 2, rows * cellPx + pad * 2)
-
-        val grid = GridLayout(context).apply {
-            columnCount = cols
-            setPadding(pad, pad, pad, pad)
-        }
-        cells.forEach { cell ->
-            grid.addView(
-                cell,
-                GridLayout.LayoutParams().apply {
-                    width = cellPx
-                    height = cellPx
-                },
-            )
-        }
-        content.addView(
-            grid,
-            FrameLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT,
-                ViewGroup.LayoutParams.MATCH_PARENT,
-            ),
-        )
-    }
-
-    private fun computeRadialSize(): Int {
-        val bounds = windowManager.currentWindowMetrics.bounds
-        val minDim = min(bounds.width(), bounds.height())
-        return min(dp(RADIAL_PANEL_DP), minDim - dp(32)).coerceAtLeast(dp(220))
     }
 
     private fun setPanelSize(width: Int, height: Int) {
@@ -503,16 +400,15 @@ class MenuPanel(
     private fun buildCell(
         label: String,
         icon: Drawable,
-        radial: Boolean = false,
         centerHighlight: Boolean = false,
         onClick: () -> Unit,
     ): View {
         val mask = GradientDrawable().apply {
-            cornerRadius = dp(if (radial) 38 else 18).toFloat()
+            cornerRadius = dp(38).toFloat()
             setColor(Color.WHITE)
         }
-        val iconDiscSize = dp(if (radial) 42 else 44)
-        val iconSize = dp(if (radial) 24 else 28)
+        val iconDiscSize = dp(42)
+        val iconSize = dp(24)
 
         val iconHolder = FrameLayout(context).apply {
             if (centerHighlight) {
@@ -521,7 +417,7 @@ class MenuPanel(
                     setColor(0x22FFFFFF)
                     setStroke(dp(1), 0x44FFFFFF)
                 }
-            } else if (radial) {
+            } else {
                 background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(0x14FFFFFF)
@@ -549,7 +445,7 @@ class MenuPanel(
                 TextView(context).apply {
                     text = label
                     setTextColor(0xF0FFFFFF.toInt())
-                    textSize = if (radial) 10.5f else 11f
+                    textSize = 10.5f
                     gravity = Gravity.CENTER
                     maxLines = 2
                     ellipsize = TextUtils.TruncateAt.END
@@ -564,12 +460,5 @@ class MenuPanel(
                 },
             )
         }
-    }
-
-    companion object {
-        const val MAX_RADIAL_ITEMS = 9
-        private const val RADIAL_PANEL_DP = 296
-        private const val RADIAL_CELL_DP = 76
-        private const val RADIAL_RING_DP = 102
     }
 }

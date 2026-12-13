@@ -5,8 +5,8 @@ Every change that goes onto the phones is an update with its own version. The ve
 list will also be shown inside the app.
 
 **How versions go up** (`MAJOR.MINOR.PATCH`):
-- New feature or visible change → MINOR (0.4.1 → 0.5.0)
-- Bug fix or small tweak → PATCH (0.4.1 → 0.4.2)
+- Since 0.6.0 every update, big or small, moves the last digit up by one: 0.6.0 → 0.6.1 → … → 0.6.9,
+  and after 0.6.9 comes 0.7.0 (then 0.7.1 … 0.7.9 → 0.8.0, and so on)
 - `versionCode` goes up by 1 with every update, no matter what kind
 - 1.0.0 once Phases 1–5 are finished
 
@@ -14,6 +14,28 @@ Versions before 0.4.1 were numbered afterwards from the git history; those build
 reported "1.0".
 
 ---
+
+## 0.6.2 — 2026-12-13 (versionCode 12)
+- New: "Eye comfort" (blue light filter) in the Device submenu, and available for the main menu and
+  the orb's taps. It opens the phone's own page with the on/off switch at the top: "Eye comfort
+  shield" on the S23, "Eye comfort" on the OnePlus. If a phone won't open that page, Display
+  settings open instead.
+- The Device submenu ring now holds 11 controls around the Back button.
+
+## 0.6.1 — 2026-12-13 (versionCode 11)
+- New: "Mobile data" and "Location" in the Device submenu, and available for the main menu and the
+  orb's tap / double tap / long press. Like Wi-Fi and Bluetooth they open the switch for you
+  (Android doesn't let apps flip them directly): Mobile data opens the small Internet pop-up with
+  the SIM switch, Location opens the Location page with its on/off switch at the top.
+- The Device submenu ring now holds 10 controls around the Back button.
+
+## 0.6.0 — 2026-12-13 (versionCode 10)
+- Changed: the menu is always the iPhone-style ring now. The "Classic Grid" style and its switch in
+  the menu editor are gone.
+- New: the ring holds all 12 items. From 9 items on, the fifth item (Home by default) sits in the
+  middle and the rest go around it; with 10–12 items the tiles get a little smaller and the ring a
+  little wider so nothing overlaps. Before, more than 9 items fell back to the grid.
+- The menu editor preview shows exactly the same ring as the real menu.
 
 ## 0.5.0 — 2026-12-13 (versionCode 9)
 - Changed: the menu now opens next to the orb instead of in the middle of the screen — on the orb's

@@ -18,7 +18,6 @@ data class OrbConfig(
     val idleAlpha: Float,
     val fadeDelayMs: Long,
     val volumeButtonsEnabled: Boolean,
-    val iosRadialMenu: Boolean,
 )
 
 /**
@@ -40,7 +39,8 @@ object OrbSettings {
     const val KEY_IDLE_ALPHA = "idle_alpha"
     const val KEY_FADE_DELAY_MS = "fade_delay_ms"
     const val KEY_VOLUME_BUTTONS = "volume_buttons_enabled"
-    const val KEY_MENU_RADIAL = "menu_radial"
+    /** No longer used (the grid style was removed in 0.6.0); cleared on the next menu save. */
+    private const val KEY_MENU_RADIAL = "menu_radial"
     private const val KEY_VOLUME_ON_RIGHT = "volume_buttons_on_right"
     private const val KEY_VOLUME_Y = "volume_buttons_y"
 
@@ -78,7 +78,6 @@ object OrbSettings {
             idleAlpha = p.getFloat(KEY_IDLE_ALPHA, 0.4f).coerceIn(IDLE_ALPHA_RANGE),
             fadeDelayMs = p.getLong(KEY_FADE_DELAY_MS, 3000L).coerceIn(FADE_DELAY_MS_RANGE),
             volumeButtonsEnabled = p.getBoolean(KEY_VOLUME_BUTTONS, false),
-            iosRadialMenu = p.getBoolean(KEY_MENU_RADIAL, true),
         )
     }
 
@@ -104,18 +103,18 @@ object OrbSettings {
 
     fun setMenuLayout(context: Context, layout: List<MenuEntry>) {
         val clean = layout.take(MAX_MENU_ITEMS).ifEmpty { DEFAULT_MENU }
-        prefs(context).edit { putString(KEY_MENU, clean.joinToString("|") { it.token }) }
+        prefs(context).edit {
+            putString(KEY_MENU, clean.joinToString("|") { it.token })
+            remove(KEY_MENU_RADIAL)
+        }
     }
 
     fun resetMenuLayout(context: Context) {
         prefs(context).edit {
             remove(KEY_MENU)
             remove(KEY_MENU_LEGACY)
+            remove(KEY_MENU_RADIAL)
         }
-    }
-
-    fun setIosRadialMenu(context: Context, enabled: Boolean) {
-        prefs(context).edit { putBoolean(KEY_MENU_RADIAL, enabled) }
     }
 
     // ---- Orb ----

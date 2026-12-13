@@ -67,6 +67,12 @@ class ActionRunner(private val service: AccessibilityService) {
         OrbAction.ROTATION_LOCK -> toggleRotationLock()
         OrbAction.WIFI -> startSettings(Intent(Settings.Panel.ACTION_WIFI))
         OrbAction.BLUETOOTH -> startSettings(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        // Apps can't switch these themselves; open the pop-up / page that has the switch.
+        OrbAction.MOBILE_DATA -> startSettings(Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY))
+        OrbAction.LOCATION -> startSettings(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
+        // Blue-light filter: Samsung "Eye comfort shield", OnePlus "Eye comfort", Pixel "Night Light".
+        OrbAction.EYE_COMFORT -> startSettings(Intent(ACTION_NIGHT_DISPLAY_SETTINGS)) ||
+            startSettings(Intent(Settings.ACTION_DISPLAY_SETTINGS))
         // Handled by the service.
         OrbAction.DEVICE_MENU, OrbAction.OPEN_MENU, OrbAction.NONE -> true
     }
@@ -175,6 +181,8 @@ class ActionRunner(private val service: AccessibilityService) {
 
     companion object {
         private const val TAG = "OrbitTouch"
+        /** Settings.ACTION_NIGHT_DISPLAY_SETTINGS is hidden from the public SDK; the string is stable. */
+        private const val ACTION_NIGHT_DISPLAY_SETTINGS = "android.settings.NIGHT_DISPLAY_SETTINGS"
 
         /** A tap is replayed as a short press. */
         private const val MIN_STROKE_MS = 50L

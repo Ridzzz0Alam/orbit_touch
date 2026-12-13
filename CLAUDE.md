@@ -15,7 +15,8 @@
 - **Commit and push after every completed phase** (see Roadmap), once the build passes and the owner
   has confirmed the phase's checks on the phone. Never force-push.
 - **Every update gets a new version.** In the same commit as the change: bump `versionCode` by 1 and
-  `versionName` in `app/build.gradle.kts` (new feature → MINOR, fix/tweak → PATCH), and add an entry
+  `versionName` in `app/build.gradle.kts` by one step of the last digit, whatever the change
+  (0.6.0 → 0.6.1 → … → 0.6.9, then 0.6.9 → 0.7.0, the owner's rule from 2026-12-13), and add an entry
   at the top of `CHANGELOG.md` (version, date, versionCode, what changed). The changelog will later
   be shown inside the app, so write entries for the owner, not for developers.
 - Never commit `local.properties`, `build/`, `.gradle/`, APKs, keystores or secrets.
@@ -86,12 +87,13 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
 - **Phase 3 — Gestures & actions:** built, awaiting on-phone testing: single / double / long press
   mapped to any entry; recorded single-finger gestures replayed via `dispatchGesture()`; app
   shortcuts in the menu; "Device" submenu (volume up/down, mute, flashlight, rotation lock, split
-  screen, Wi-Fi, Bluetooth). Not done: multi-finger gestures such as pinch.
+  screen, Wi-Fi, Bluetooth, Mobile data, Location, Eye comfort — the last five open the system switch). Not done: multi-finger gestures such as pinch.
 - **Floating volume buttons** (extra, 2026-12-13): optional movable + / − bar
   (`overlay/VolumeButtons.kt`), snaps to an edge, fades like the orb, remembers its position,
   tap = one step, hold = repeat. Tested on the OnePlus 7 and pushed.
-- **Radial menu** (extra, 2026-12-13): iPhone-style ring (default) or classic grid, switch in the
-  menu editor. Current version: see `CHANGELOG.md` (0.5.0 on 2026-12-13); the menu opens next to the orb.
+- **Radial menu** (extra, 2026-12-13): iPhone-style ring only (the classic grid was removed in
+  0.6.0), holds 1-12 items (`overlay/RadialLayout.kt`); the menu opens next to the orb.
+  Current version: see `CHANGELOG.md` (0.6.2 on 2026-12-13).
 - **Phase 4 — Staying alive:** watchdog notification if the accessibility service gets disabled;
   `POST_NOTIFICATIONS`; boot check; guide screen for Samsung "Never sleeping apps" and OnePlus battery settings.
 - **Phase 5 — Settings:** built so far: menu editor (1-12 items, add/replace/remove/swap), orb size,

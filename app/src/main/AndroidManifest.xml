@@ -14,6 +14,10 @@
         android:name="android.permission.WRITE_SETTINGS"
         tools:ignore="ProtectedPermissions" />
 
+    <!-- Samsung only: needed to open the Eye comfort shield page. A "normal" permission, granted
+         automatically at install with no prompt; other phones ignore it. -->
+    <uses-permission android:name="com.samsung.android.permission.SEC_EYECOMFORT_BROADCAST" />
+
     <!-- Package visibility (Android 11+): lets the app list launchable apps for menu shortcuts. -->
     <queries>
         <intent>

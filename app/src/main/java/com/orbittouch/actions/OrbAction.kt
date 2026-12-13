@@ -84,6 +84,22 @@ enum class OrbAction(val label: String, val pathData: String, val kind: Kind = K
         "M17.71,7.71L12,2h-1v7.59L6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 11,14.41V22h1l5.71,-5.71 -4.3,-4.29 4.3,-4.29zM13,5.83l1.88,1.88L13,9.59V5.83zM14.88,16.29L13,18.17v-3.76l1.88,1.88z",
         Kind.DEVICE,
     ),
+    MOBILE_DATA(
+        "Mobile\ndata",
+        "M17,4h3v16h-3zM5,14h3v6H5zM11,9h3v11h-3z",
+        Kind.DEVICE,
+    ),
+    LOCATION(
+        "Location",
+        "M12,2C8.13,2 5,5.13 5,9c0,5.25 7,13 7,13s7,-7.75 7,-13c0,-3.87 -3.13,-7 -7,-7zM12,11.5c-1.38,0 -2.5,-1.12 -2.5,-2.5s1.12,-2.5 2.5,-2.5 2.5,1.12 2.5,2.5 -1.12,2.5 -2.5,2.5z",
+        Kind.DEVICE,
+    ),
+
+    EYE_COMFORT(
+        "Eye\ncomfort",
+        "M12,4.5C7,4.5 2.73,7.61 1,12c1.73,4.39 6,7.5 11,7.5s9.27,-3.11 11,-7.5c-1.73,-4.39 -6,-7.5 -11,-7.5zM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5zM12,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3 3,-1.34 3,-3 -1.34,-3 -3,-3z",
+        Kind.DEVICE,
+    ),
 
     // ---- Menu navigation ----
     DEVICE_MENU(
@@ -124,7 +140,7 @@ enum class OrbAction(val label: String, val pathData: String, val kind: Kind = K
         val DEVICE_LAYOUT = listOf(
             VOLUME_UP, VOLUME_DOWN, MUTE,
             FLASHLIGHT, ROTATION_LOCK, SPLIT_SCREEN,
-            WIFI, BLUETOOTH,
+            WIFI, BLUETOOTH, MOBILE_DATA, LOCATION, EYE_COMFORT,
         )
     }
 }

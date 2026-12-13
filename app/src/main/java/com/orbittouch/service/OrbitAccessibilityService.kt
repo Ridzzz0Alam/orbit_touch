@@ -87,7 +87,6 @@ class OrbitAccessibilityService : AccessibilityService() {
             wm,
             onEntry = { handleEntry(it, fromMenu = true) },
             layoutProvider = { config.menu },
-            radialStyleProvider = { config.iosRadialMenu },
             orbBoundsProvider = { orb?.boundsOnScreen() },
             onVisibilityChanged = { visible ->
                 hiddenForMenu = visible
