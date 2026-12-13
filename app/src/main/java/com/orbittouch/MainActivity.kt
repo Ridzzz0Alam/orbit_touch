@@ -1,5 +1,6 @@
 package com.orbittouch
 
+import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -27,6 +28,10 @@ class MainActivity : ComponentActivity() {
     private var state by mutableStateOf<SetupState?>(null)
     private var recording by mutableStateOf(false)
 
+    /** Changes made outside this screen (e.g. the Quick Settings tile, which does not pause the
+     *  activity when the shade is pulled down over it) show up immediately. */
+    private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> reload() }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -46,6 +51,7 @@ class MainActivity : ComponentActivity() {
             resetOrb = { save { OrbSettings.resetOrb(this) } },
             setMenu = { save { OrbSettings.setMenuLayout(this, it) } },
             resetMenu = { save { OrbSettings.resetMenuLayout(this) } },
+            setIosRadialMenu = { save { OrbSettings.setIosRadialMenu(this, it) } },
             recordGesture = { recording = true },
             deleteGesture = { g ->
                 save {
@@ -82,6 +88,16 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        OrbSettings.registerListener(this, prefsListener)
+    }
+
+    override fun onStop() {
+        OrbSettings.unregisterListener(this, prefsListener)
+        super.onStop()
     }
 
     override fun onResume() {

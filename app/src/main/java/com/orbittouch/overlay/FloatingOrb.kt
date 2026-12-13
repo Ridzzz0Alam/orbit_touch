@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.os.Handler
 import android.os.Looper
 import android.view.Gravity
@@ -116,9 +117,19 @@ class FloatingOrb(
         }
     }
 
-    /** Temporarily hide (e.g. so it does not appear in a screenshot). */
+    /** Temporarily hide (e.g. while the menu is expanded or a screenshot is captured). */
     fun setHidden(hidden: Boolean) {
         view.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
+    }
+
+    /** Current orb bounds in screen coordinates, used to morph the menu from/to the orb. */
+    fun boundsOnScreen(): Rect = Rect(params.x, params.y, params.x + size, params.y + size)
+
+    /** Brings the orb back at full opacity and starts a fresh idle-fade countdown. */
+    fun wakeAndScheduleFade() {
+        view.animate().cancel()
+        view.alpha = 1f
+        scheduleFade()
     }
 
     /** Applies new settings live: size, idle opacity, fade delay and which touches are used. */

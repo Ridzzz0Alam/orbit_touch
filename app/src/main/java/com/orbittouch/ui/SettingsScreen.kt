@@ -121,6 +121,7 @@ class SettingsCallbacks(
     val resetOrb: () -> Unit,
     val setMenu: (List<MenuEntry>) -> Unit,
     val resetMenu: () -> Unit,
+    val setIosRadialMenu: (Boolean) -> Unit,
     val recordGesture: () -> Unit,
     val deleteGesture: (RecordedGesture) -> Unit,
 )
@@ -220,8 +221,10 @@ fun SettingsScreen(state: SetupState, adbCommand: String, cb: SettingsCallbacks)
                         SettingsTab.MENU -> {
                             MenuEditorCard(
                                 layout = state.config.menu,
+                                iosRadialMenu = state.config.iosRadialMenu,
                                 onLayoutChange = cb.setMenu,
                                 onReset = cb.resetMenu,
+                                onIosRadialMenuChange = cb.setIosRadialMenu,
                             )
                             DeviceSubmenuPreviewCard()
                         }
@@ -259,7 +262,7 @@ private fun TopHeader(
     val statusText = when {
         !state.accessibilityOn -> "Setup needed"
         isLive -> "Active"
-        else -> "Paused"
+        else -> "Deactivated"
     }
 
     val pulseTransition = rememberInfiniteTransition(label = "pulse")
@@ -1260,6 +1263,7 @@ private fun previewState(accessibilityOn: Boolean = true) = SetupState(
         idleAlpha = 0.4f,
         fadeDelayMs = 3000L,
         volumeButtonsEnabled = true,
+        iosRadialMenu = true,
     ),
     gestures = listOf(
         RecordedGesture(
@@ -1289,6 +1293,7 @@ private val NoOpCallbacks = SettingsCallbacks(
     resetOrb = {},
     setMenu = {},
     resetMenu = {},
+    setIosRadialMenu = {},
     recordGesture = {},
     deleteGesture = {},
 )

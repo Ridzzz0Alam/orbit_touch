@@ -37,6 +37,7 @@ class OrbitAccessibilityService : AccessibilityService() {
     private var hiddenTemporarily = false // screenshot or gesture playback in progress
     private var hiddenForLockScreen = false
     private var hiddenByUser = false
+    private var hiddenForMenu = false
 
     /** Reacts to changes from the settings screen or the Quick Settings tile, immediately. */
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -85,6 +86,15 @@ class OrbitAccessibilityService : AccessibilityService() {
             wm,
             onEntry = { handleEntry(it, fromMenu = true) },
             layoutProvider = { config.menu },
+            radialStyleProvider = { config.iosRadialMenu },
+            orbBoundsProvider = { orb?.boundsOnScreen() },
+            onVisibilityChanged = { visible ->
+                hiddenForMenu = visible
+                applyOrbVisibility()
+                if (!visible && !hiddenTemporarily && !hiddenForLockScreen && !hiddenByUser) {
+                    orb?.wakeAndScheduleFade()
+                }
+            },
         )
         orb = FloatingOrb(
             this,
@@ -133,7 +143,7 @@ class OrbitAccessibilityService : AccessibilityService() {
     }
 
     private fun applyOrbVisibility() {
-        orb?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByUser)
+        orb?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByUser || hiddenForMenu)
         volumeButtons?.setHidden(hiddenTemporarily || hiddenForLockScreen)
     }
 
@@ -175,7 +185,7 @@ class OrbitAccessibilityService : AccessibilityService() {
             action == OrbAction.NONE -> Unit
 
             action == OrbAction.OPEN_MENU ->
-                if (panel.isShowing) panel.dismiss() else panel.show()
+                if (panel.isShowing) panel.dismiss(animate = true) else panel.show()
 
             action == OrbAction.DEVICE_MENU -> panel.showDevice()
 
@@ -183,9 +193,9 @@ class OrbitAccessibilityService : AccessibilityService() {
             fromMenu && action?.keepsMenuOpen == true -> perform(entry)
 
             action == OrbAction.SCREENSHOT -> {
-                // Hide the orb and wait for the menu to leave the screen before capturing.
-                panel.dismiss()
+                // Hide the orb first so dismissing the menu doesn't flash it back on screen.
                 setHiddenTemporarily(true)
+                panel.dismiss(animate = false)
                 handler.postDelayed({
                     perform(entry)
                     handler.postDelayed({ setHiddenTemporarily(false) }, 900)
@@ -194,8 +204,8 @@ class OrbitAccessibilityService : AccessibilityService() {
 
             entry is MenuEntry.Gesture -> {
                 // Hide the orb so the replayed touches reach the app underneath, not the orb.
-                panel.dismiss()
                 setHiddenTemporarily(true)
+                panel.dismiss(animate = false)
                 handler.postDelayed({
                     val ok = runner?.playGesture(entry.id) {
                         handler.post { setHiddenTemporarily(false) }
@@ -205,9 +215,9 @@ class OrbitAccessibilityService : AccessibilityService() {
             }
 
             else -> {
-                panel.dismiss()
-                // Small delay lets the overlay disappear before e.g. Recents animates in.
-                handler.postDelayed({ perform(entry) }, 120)
+                panel.dismiss(animate = true)
+                // Small delay lets the collapse start before e.g. Recents animates in.
+                handler.postDelayed({ perform(entry) }, 140)
             }
         }
     }
