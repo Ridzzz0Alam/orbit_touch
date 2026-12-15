@@ -3,6 +3,8 @@ package com.orbittouch.ui
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -188,11 +191,51 @@ private fun GlimpseAppsCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
         subtitle = "Only these apps wake the screen. Silent notifications, ongoing ones (music, downloads) and updates never do.",
     ) {
         if (g.allApps) {
-            Text(
-                "All apps, including ones you install later.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            val activeColor = OrbitStatusColors.active()
+            val total = apps?.size
+            Surface(
+                shape = RoundedCornerShape(16.dp),
+                color = activeColor.copy(alpha = 0.12f),
+                border = BorderStroke(1.dp, activeColor.copy(alpha = 0.30f)),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(16.dp))
+                    .clickable { choosing = true },
+            ) {
+                Column(
+                    modifier = Modifier.padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Box(
+                            Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .background(activeColor.copy(alpha = 0.22f)),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            UiIcon(UiGlyphs.CHECK, tint = activeColor, modifier = Modifier.size(14.dp))
+                        }
+                        Text(
+                            if (total != null) "All $total apps selected" else "All apps selected",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = activeColor,
+                        )
+                    }
+                    val loadedApps = apps
+                    if (!loadedApps.isNullOrEmpty()) {
+                        AppIconStrip(packages = remember(loadedApps) { loadedApps.map { it.packageName } })
+                    }
+                    Text(
+                        "Includes new apps you install later.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         } else if (g.apps.isEmpty()) {
             Text(
                 "No apps chosen yet.",
@@ -201,15 +244,21 @@ private fun GlimpseAppsCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
             )
         } else if (g.apps.size > SHORT_LIST) {
             // A long choice (e.g. "all but one") as a compact summary; edit it in "Choose apps".
-            val sorted = g.apps.sortedBy { (labels[it] ?: it).lowercase() }
-            Text("${g.apps.size} apps chosen", style = MaterialTheme.typography.bodyLarge)
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-                sorted.take(ICON_STRIP).forEach { EntryBadge(MenuEntry.App(it), size = 30.dp) }
+            val sorted = remember(g.apps, labels) { g.apps.sortedBy { (labels[it] ?: it).lowercase() } }
+            val total = apps?.size
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(14.dp))
+                    .clickable { choosing = true }
+                    .padding(vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
                 Text(
-                    "+${g.apps.size - ICON_STRIP}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    if (total != null) "${g.apps.size} of $total apps chosen" else "${g.apps.size} apps chosen",
+                    style = MaterialTheme.typography.bodyLarge,
                 )
+                AppIconStrip(packages = sorted)
             }
         } else {
             g.apps.sortedBy { (labels[it] ?: it).lowercase() }.forEach { pkg ->
@@ -286,11 +335,55 @@ private fun AppChooserDialog(
             modifier = Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.84f),
         ) {
             Column(Modifier.padding(top = 20.dp, bottom = 12.dp)) {
-                Text(
-                    "Apps that wake the screen",
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(horizontal = 22.dp),
-                )
+                val total = apps?.size
+                val selectedCount = if (allApps) total ?: 0 else apps?.count { it.packageName in chosen } ?: chosen.size
+                val activeColor = OrbitStatusColors.active()
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 22.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Text(
+                        "Apps that wake the screen",
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+                val badgeBg = when {
+                    allApps -> activeColor.copy(alpha = 0.14f)
+                    selectedCount > 0 -> MaterialTheme.colorScheme.primaryContainer
+                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                }
+                val badgeFg = when {
+                    allApps -> activeColor
+                    selectedCount > 0 -> MaterialTheme.colorScheme.onPrimaryContainer
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
+                val badgeText = when {
+                    allApps && total != null -> "All $total selected"
+                    allApps -> "All selected"
+                    selectedCount == 0 -> "None selected"
+                    total != null -> "$selectedCount of $total selected"
+                    else -> "$selectedCount selected"
+                }
+                Surface(
+                    shape = CircleShape,
+                    color = badgeBg,
+                    modifier = Modifier.padding(start = 22.dp, end = 22.dp, top = 6.dp, bottom = 2.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    ) {
+                        if (allApps) {
+                            UiIcon(UiGlyphs.CHECK, tint = badgeFg, modifier = Modifier.size(14.dp))
+                        }
+                        Text(badgeText, style = MaterialTheme.typography.labelMedium, color = badgeFg)
+                    }
+                }
                 Row(
                     Modifier
                         .fillMaxWidth()
@@ -426,6 +519,24 @@ internal fun SwitchRow(
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         Switch(checked = checked, onCheckedChange = null, enabled = enabled)
+    }
+}
+
+@Composable
+private fun AppIconStrip(packages: List<String>) {
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        packages.take(ICON_STRIP).forEach { EntryBadge(MenuEntry.App(it), size = 30.dp) }
+        val extra = packages.size - ICON_STRIP
+        if (extra > 0) {
+            Text(
+                "+$extra",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 

@@ -82,10 +82,6 @@ class MainActivity : ComponentActivity() {
                 }
             },
             requestNotifications = ::requestNotifications,
-            openBatterySettings = {
-                runCatching { startActivity(SetupChecks.batterySettingsIntent()) }
-                    .onFailure { runCatching { startActivity(SetupChecks.appDetailsIntent(this)) } }
-            },
             setWatchdog = { on ->
                 save {
                     OrbSettings.setWatchdogEnabled(this, on)
@@ -135,7 +131,6 @@ class MainActivity : ComponentActivity() {
                     } else {
                         SettingsScreen(
                             state = current,
-                            adbCommand = "adb shell dumpsys deviceidle whitelist +$packageName",
                             cb = callbacks,
                         )
                     }

@@ -15,6 +15,16 @@ reported "1.0".
 
 ---
 
+## 0.8.1 — 2026-12-15 (versionCode 31)
+- Improved: in Glimpse's Apps card, "All apps" now stands out clearly with a highlighted badge,
+  total app count, and row of app icons (tapping it opens Choose apps). The Choose apps dialog also
+  shows a live count badge ("All N selected", "X of N selected", or "None selected").
+
+## 0.8.0 — 2026-12-15 (versionCode 30)
+- Changed: cleaned up the Orb tab — removed the long "Keep Orbit Touch running" battery guide and
+  ADB box, tucked the "Warn if Orbit Touch stops" switch neatly inside the collapsible setup card,
+  and removed the subtitle text below the "Orbit Touch" heading.
+
 ## 0.7.9 — 2026-12-15 (versionCode 29)
 - New: **Warning when Orbit Touch stops.** If Android switches off Orbit Touch's accessibility
   service (after an update, a crash or a battery clean-up), you get a notification instead of the
