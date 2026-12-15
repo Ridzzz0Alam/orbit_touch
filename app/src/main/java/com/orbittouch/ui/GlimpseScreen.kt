@@ -51,6 +51,10 @@ import kotlinx.coroutines.withContext
 import java.util.Calendar
 import kotlin.math.roundToInt
 
+/** Up to this many chosen apps are listed one by one in the Apps card. */
+private const val SHORT_LIST = 8
+private const val ICON_STRIP = 7
+
 /** What the Glimpse tab can ask the activity to do. */
 class GlimpseCallbacks(
     val openNotificationAccess: () -> Unit,
@@ -153,6 +157,18 @@ private fun GlimpseAppsCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+        } else if (g.apps.size > SHORT_LIST) {
+            // A long choice (e.g. "all but one") as a compact summary; edit it in "Choose apps".
+            val sorted = g.apps.sortedBy { (labels[it] ?: it).lowercase() }
+            Text("${g.apps.size} apps chosen", style = MaterialTheme.typography.bodyLarge)
+            Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+                sorted.take(ICON_STRIP).forEach { EntryBadge(MenuEntry.App(it), size = 30.dp) }
+                Text(
+                    "+${g.apps.size - ICON_STRIP}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
         } else {
             g.apps.sortedBy { (labels[it] ?: it).lowercase() }.forEach { pkg ->
                 Row(

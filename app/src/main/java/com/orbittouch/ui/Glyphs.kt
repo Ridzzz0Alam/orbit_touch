@@ -1,5 +1,7 @@
 package com.orbittouch.ui
 
+import android.content.Context
+import android.util.LruCache
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -8,6 +10,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -15,6 +19,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
 import androidx.compose.ui.graphics.SolidColor
@@ -31,6 +36,8 @@ import androidx.core.graphics.drawable.toBitmap
 import com.orbittouch.actions.MenuEntry
 import com.orbittouch.actions.OrbAction
 import com.orbittouch.util.GesturePoint
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.max
 
 /** The orb menu's dark obsidian grey, used behind white glyphs in the settings screen. */
@@ -105,19 +112,32 @@ private fun pathFor(entry: MenuEntry): String = when (entry) {
     is MenuEntry.App -> OrbAction.HOME.pathData
 }
 
+/** App icons as small bitmaps, kept in memory while the app runs (about 36 KB each). */
+private object AppIconCache {
+    private val cache = LruCache<String, ImageBitmap>(300)
+
+    fun get(pkg: String): ImageBitmap? = cache.get(pkg)
+
+    fun load(context: Context, pkg: String): ImageBitmap? =
+        cache.get(pkg) ?: runCatching {
+            context.packageManager.getApplicationIcon(pkg).toBitmap(96, 96).asImageBitmap()
+        }.getOrNull()?.also { cache.put(pkg, it) }
+}
+
 /** White glyph for actions/gestures; the real app icon for app shortcuts. */
 @Composable
 fun EntryIcon(entry: MenuEntry, modifier: Modifier = Modifier, tint: Color = Color.White) {
     if (entry is MenuEntry.App) {
         val context = LocalContext.current
-        val bitmap = remember(entry.packageName) {
-            runCatching {
-                context.packageManager.getApplicationIcon(entry.packageName)
-                    .toBitmap(96, 96).asImageBitmap()
-            }.getOrNull()
+        // Icons load off the main thread and are cached, so long app lists stay smooth.
+        val bitmap by produceState(AppIconCache.get(entry.packageName), entry.packageName) {
+            if (value == null) {
+                value = withContext(Dispatchers.Default) { AppIconCache.load(context, entry.packageName) }
+            }
         }
-        if (bitmap != null) {
-            Image(bitmap, contentDescription = null, modifier = modifier)
+        val icon = bitmap
+        if (icon != null) {
+            Image(icon, contentDescription = null, modifier = modifier)
             return
         }
     }

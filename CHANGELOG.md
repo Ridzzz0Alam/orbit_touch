@@ -15,6 +15,12 @@ reported "1.0".
 
 ---
 
+## 0.7.2 — 2026-12-15 (versionCode 22)
+- Faster: unticking an app in Glimpse's list no longer stutters. App icons now load in the
+  background and are remembered, which also makes the app lists in the menu editor smoother.
+- Changed: when more than 8 apps are chosen, Glimpse's Apps card shows the number and a row of
+  icons instead of one long list. Use "Choose apps" to change them.
+
 ## 0.7.1 — 2026-12-15 (versionCode 21)
 - Changed: with "All apps" on, Glimpse's app list now shows every app ticked. Untick any app and
   "All apps" switches off by itself, with all the other apps still ticked.
