@@ -4,7 +4,7 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.7.2 (versionCode 22)**, on the OnePlus 7 only (S23 Ultra still has 0.6.7).
+**Current version: 0.7.4 (versionCode 24)**, on the OnePlus 7 only (S23 Ultra still has 0.6.7).
 
 ## 2026-12-15
 
@@ -21,7 +21,9 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
   and keeps the rest ticked. Confirmed, pushed.
 - 0.7.2: unticking was slow (app icons loaded on the main thread, and the Apps card suddenly listed
   100+ apps). Icons now load in the background with a cache; long choices show as a summary.
-  Awaiting test.
+  Confirmed, pushed.
+- 0.7.3: ticking every app again switches "All apps" back on.
+- 0.7.4: switching "All apps" off by hand unticks every app. 0.7.3 + 0.7.4 confirmed, pushed.
 - Glimpse step 2 (not started): pocket mode (proximity sensor, OnePlus 7 sensor known to
   misreport) and an on-screen preview card with "hide content while locked".
 

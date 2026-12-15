@@ -71,8 +71,12 @@ object GlimpseSettings {
         prefs(context).edit { putStringSet(KEY_APPS, if (allowed) current + pkg else current - pkg) }
     }
 
+    /** The "All apps" switch. Switching it off by hand unticks every app, so you start fresh. */
     fun setAllApps(context: Context, on: Boolean) =
-        prefs(context).edit { putBoolean(KEY_ALL_APPS, on) }
+        prefs(context).edit {
+            putBoolean(KEY_ALL_APPS, on)
+            if (!on) putStringSet(KEY_APPS, emptySet())
+        }
 
     /** Turns "All apps" off and keeps exactly [apps] chosen, in one save. */
     fun setChosenApps(context: Context, apps: Set<String>) =

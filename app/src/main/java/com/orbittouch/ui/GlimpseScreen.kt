@@ -222,12 +222,17 @@ private fun AppChooserDialog(
     onDismiss: () -> Unit,
 ) {
     // With "All apps" on, every app shows ticked. Unticking one turns "All apps" off and keeps
-    // all the others ticked.
+    // all the others ticked; ticking the last missing one turns "All apps" back on.
     fun toggle(pkg: String, on: Boolean) {
-        if (allApps && !on) {
-            onChosenApps(apps.orEmpty().map { it.packageName }.toSet() - pkg)
-        } else if (!allApps) {
-            onToggle(pkg, on)
+        val all = apps.orEmpty().map { it.packageName }.toSet()
+        when {
+            allApps && !on -> onChosenApps(all - pkg)
+            allApps -> Unit
+            on && all.isNotEmpty() && (chosen + pkg).containsAll(all) -> {
+                onToggle(pkg, true)
+                onAllApps(true)
+            }
+            else -> onToggle(pkg, on)
         }
     }
     var query by rememberSaveable { mutableStateOf("") }

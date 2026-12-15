@@ -15,6 +15,13 @@ reported "1.0".
 
 ---
 
+## 0.7.4 — 2026-12-15 (versionCode 24)
+- Fixed: switching "All apps" off in Glimpse's app list now unticks every app, instead of leaving
+  them all ticked. Unticking a single app still keeps all the others ticked.
+
+## 0.7.3 — 2026-12-15 (versionCode 23)
+- Fixed: in Glimpse's app list, ticking every app again now switches "All apps" back on by itself.
+
 ## 0.7.2 — 2026-12-15 (versionCode 22)
 - Faster: unticking an app in Glimpse's list no longer stutters. App icons now load in the
   background and are remembered, which also makes the app lists in the menu editor smoother.
