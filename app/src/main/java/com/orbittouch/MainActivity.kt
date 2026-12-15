@@ -82,6 +82,9 @@ class MainActivity : ComponentActivity() {
                 }
             },
             requestNotifications = ::requestNotifications,
+            setHideInApp = { pkg, hide -> save { OrbSettings.setHideInApp(this, pkg, hide) } },
+            setHideInApps = { save { OrbSettings.setHideInApps(this, it) } },
+            setHideVolumeInApps = { save { OrbSettings.setHideVolumeInApps(this, it) } },
             setWatchdog = { on ->
                 save {
                     OrbSettings.setWatchdogEnabled(this, on)

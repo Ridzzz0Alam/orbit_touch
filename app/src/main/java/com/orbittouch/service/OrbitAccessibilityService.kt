@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
@@ -49,6 +50,8 @@ class OrbitAccessibilityService : AccessibilityService() {
     private var hiddenByTile = false
     private var hiddenForMenu = false
     private var systemUiInFront = false // last window that came to the front belongs to System UI
+    private var hiddenInApp = false // an app chosen under "Hide in apps" is in front
+    private var frontApp: String? = null // last real app that came to the front
 
     /** Reacts to changes from the settings screen or the Quick Settings tile, immediately. */
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -61,6 +64,7 @@ class OrbitAccessibilityService : AccessibilityService() {
                 Log.i(TAG, "Orb ${if (hiddenByUser) "hidden" else "shown"}, hidden by tile: $hiddenByTile")
             }
             OrbSettings.KEY_VOLUME_BUTTONS -> applyVolumeButtons()
+            OrbSettings.KEY_HIDE_IN_APPS, OrbSettings.KEY_HIDE_VOLUME_IN_APPS -> updateHiddenInApp()
             in OrbSettings.ORB_KEYS -> {
                 orb?.updateConfig(touchConfig(config))
                 volumeButtons?.updateFade(config.idleAlpha, config.fadeDelayMs)
@@ -175,9 +179,12 @@ class OrbitAccessibilityService : AccessibilityService() {
     }
 
     private fun applyOrbVisibility() {
-        orb?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByUser || hiddenForMenu)
+        orb?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByUser || hiddenForMenu || hiddenInApp)
         // The app's orb switch leaves the volume bar alone; the Quick Settings tile hides both.
-        volumeButtons?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByTile)
+        volumeButtons?.setHidden(
+            hiddenTemporarily || hiddenForLockScreen || hiddenByTile ||
+                (hiddenInApp && config.hideVolumeInApps),
+        )
     }
 
     /** Shows or removes the floating volume buttons to match their switch in settings. */
@@ -311,11 +318,31 @@ class OrbitAccessibilityService : AccessibilityService() {
         val pkg = event?.packageName?.toString()
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != null && pkg != packageName) {
             systemUiInFront = pkg == SYSTEM_UI
+            // The shade, system dialogs and the keyboard sit on top of an app without leaving it,
+            // so they don't change "Hide in apps"; any real app (or the home screen) does.
+            if (pkg != SYSTEM_UI && pkg != ANDROID && pkg != currentKeyboard()) {
+                frontApp = pkg
+                updateHiddenInApp()
+            }
         }
         // Backup for a missed USER_PRESENT: any window change after unlocking brings the orb back.
         if (hiddenForLockScreen && !isKeyguardLocked()) setLockScreenHidden(false)
-        // Later: hide the orb in chosen apps (e.g. games).
     }
+
+    /** Hides the orb (and, if chosen, the volume bar) while an app from "Hide in apps" is in front. */
+    private fun updateHiddenInApp() {
+        val hide = frontApp != null && frontApp in config.hideInApps
+        if (hide != hiddenInApp) {
+            hiddenInApp = hide
+            if (hide) menu?.dismiss()
+            Log.d(TAG, "Hide in apps: ${if (hide) "hidden in $frontApp" else "shown"}")
+        }
+        applyOrbVisibility()
+    }
+
+    private fun currentKeyboard(): String? =
+        Settings.Secure.getString(contentResolver, Settings.Secure.DEFAULT_INPUT_METHOD)
+            ?.substringBefore('/')
 
     override fun onInterrupt() = Unit
 
@@ -352,6 +379,7 @@ class OrbitAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "OrbitTouch"
         private const val SYSTEM_UI = "com.android.systemui"
+        private const val ANDROID = "android"
 
         /** The running service, if any. Used by Glimpse to switch the screen off again. */
         @Volatile private var current: WeakReference<OrbitAccessibilityService>? = null

@@ -19,6 +19,12 @@ reported "1.0".
 ## Next version (not numbered yet) — changes since 0.6.7
 The version stays 0.6.7 until the owner says the day's work is done; then all of this becomes 0.6.8.
 
+- New: **Hide in apps** (Orb tab → Appearance & Behavior). Pick apps such as games or video, and the
+  orb gets out of the way while one of them is open, then comes back when you leave it.
+  - "Hide the volume bar too" decides whether the + / − bar hides as well (on by default).
+  - Pulling down the notification shade or typing on the keyboard doesn't bring the orb back;
+    switching to another app or the home screen does.
+
 - Improved: in Glimpse's Apps card, "All apps" now stands out clearly with a highlighted badge,
   total app count, and row of app icons (tapping it opens Choose apps). The Choose apps dialog also
   shows a live count badge ("All N selected", "X of N selected", or "None selected").

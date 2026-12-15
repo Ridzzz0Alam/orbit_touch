@@ -303,7 +303,7 @@ private fun GlimpseAppsCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
 }
 
 @Composable
-private fun AppChooserDialog(
+internal fun AppChooserDialog(
     apps: List<AppItem>?,
     chosen: Set<String>,
     allApps: Boolean,
@@ -311,6 +311,9 @@ private fun AppChooserDialog(
     onAllApps: (Boolean) -> Unit,
     onChosenApps: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
+    title: String = "Apps that wake the screen",
+    /** Shows the "All apps" switch (Glimpse); "Hide in apps" uses the plain list. */
+    showAllApps: Boolean = true,
 ) {
     // With "All apps" on, every app shows ticked. Unticking one turns "All apps" off and keeps
     // all the others ticked; ticking the last missing one turns "All apps" back on.
@@ -319,7 +322,7 @@ private fun AppChooserDialog(
         when {
             allApps && !on -> onChosenApps(all - pkg)
             allApps -> Unit
-            on && all.isNotEmpty() && (chosen + pkg).containsAll(all) -> {
+            showAllApps && on && all.isNotEmpty() && (chosen + pkg).containsAll(all) -> {
                 onToggle(pkg, true)
                 onAllApps(true)
             }
@@ -346,7 +349,7 @@ private fun AppChooserDialog(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        "Apps that wake the screen",
+                        title,
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.weight(1f),
                     )
@@ -384,7 +387,7 @@ private fun AppChooserDialog(
                         Text(badgeText, style = MaterialTheme.typography.labelMedium, color = badgeFg)
                     }
                 }
-                Row(
+                if (showAllApps) Row(
                     Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 6.dp)

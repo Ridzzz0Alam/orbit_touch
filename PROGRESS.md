@@ -77,7 +77,7 @@ still open (see "Not tested yet" and "Still unchecked" below).
 | 3 | Gestures & actions | ✅ Tested on the OnePlus 7 (2026-12-13); pinch / multi-finger gestures not done |
 | Glimpse | Wake screen for notifications | ✅ Steps 1 and 2 done (0.7.5), tested on the OnePlus 7 |
 | 4 | Staying alive | ✅ Done on 2026-12-15 (tested on the OnePlus 7) |
-| 5 | Settings | 🟡 Built parts tested on the OnePlus 7 (2026-12-13); "hide orb in chosen apps" not done |
+| 5 | Settings | ✅ Done on 2026-12-15, including "Hide in apps" (tested on the OnePlus 7) |
 | extra | Floating volume buttons, radial menu, redesigned app | ✅ Tested on both phones (2026-12-13) |
 
 ## Done and confirmed on the OnePlus 7

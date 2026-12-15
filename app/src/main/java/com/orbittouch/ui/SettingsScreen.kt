@@ -62,6 +62,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -91,6 +92,8 @@ import com.orbittouch.util.OrbConfig
 import com.orbittouch.util.OrbSettings
 import com.orbittouch.util.RecordedGesture
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 /** Live state shown on the settings screen. */
 data class SetupState(
@@ -125,6 +128,9 @@ class SettingsCallbacks(
     val glimpse: GlimpseCallbacks,
     val requestNotifications: () -> Unit,
     val setWatchdog: (Boolean) -> Unit,
+    val setHideInApp: (String, Boolean) -> Unit,
+    val setHideInApps: (Set<String>) -> Unit,
+    val setHideVolumeInApps: (Boolean) -> Unit,
 )
 
 private enum class SettingsTab(val label: String, val iconPath: String) {
@@ -940,6 +946,8 @@ private fun AppearanceCard(config: OrbConfig, cb: SettingsCallbacks) {
             onChange = { cb.setFadeDelayMs((it / 1000f).roundToInt() * 1000L) },
         )
 
+        HideInAppsRow(config, cb)
+
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
@@ -954,6 +962,66 @@ private fun AppearanceCard(config: OrbConfig, cb: SettingsCallbacks) {
                 Text("Reset orb & taps")
             }
         }
+    }
+}
+
+/** "Hide in apps": one row that opens Glimpse's app picker, plus the volume-bar switch. */
+@Composable
+private fun HideInAppsRow(config: OrbConfig, cb: SettingsCallbacks) {
+    val context = LocalContext.current
+    var choosing by remember { mutableStateOf(false) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable { choosing = true }
+            .padding(vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Hide in apps", style = MaterialTheme.typography.bodyLarge)
+            Text(
+                "The orb gets out of the way in these apps",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Surface(
+            shape = RoundedCornerShape(8.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        ) {
+            val n = config.hideInApps.size
+            Text(
+                if (n == 0) "None" else if (n == 1) "1 app" else "$n apps",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
+            )
+        }
+    }
+    if (config.hideInApps.isNotEmpty()) {
+        SwitchRow(
+            title = "Hide the volume bar too",
+            hint = "In those apps, also hide the + / − bar",
+            checked = config.hideVolumeInApps,
+            onChange = cb.setHideVolumeInApps,
+        )
+    }
+    if (choosing) {
+        val apps by produceState<List<AppItem>?>(initialValue = null) {
+            value = withContext(Dispatchers.Default) { loadLaunchableApps(context) }
+        }
+        AppChooserDialog(
+            apps = apps,
+            chosen = config.hideInApps,
+            allApps = false,
+            onToggle = cb.setHideInApp,
+            onAllApps = {},
+            onChosenApps = cb.setHideInApps,
+            onDismiss = { choosing = false },
+            title = "Hide the orb in",
+            showAllApps = false,
+        )
     }
 }
 
@@ -1233,6 +1301,8 @@ private fun previewState(accessibilityOn: Boolean = true) = SetupState(
         volumeButtonsEnabled = true,
         hiddenByTile = false,
         watchdogEnabled = true,
+        hideInApps = emptySet(),
+        hideVolumeInApps = true,
     ),
     gestures = listOf(
         RecordedGesture(
@@ -1282,6 +1352,9 @@ private val NoOpCallbacks = SettingsCallbacks(
     glimpse = GlimpseCallbacks({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
     requestNotifications = {},
     setWatchdog = {},
+    setHideInApp = { _, _ -> },
+    setHideInApps = {},
+    setHideVolumeInApps = {},
 )
 
 @Preview(name = "Settings Dark", showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

@@ -22,6 +22,10 @@ data class OrbConfig(
     val hiddenByTile: Boolean,
     /** Warn with a notification when the accessibility service stops (Phase 4). */
     val watchdogEnabled: Boolean,
+    /** Phase 5: apps in which the orb gets out of the way. */
+    val hideInApps: Set<String>,
+    /** Whether the volume bar hides in those apps too. */
+    val hideVolumeInApps: Boolean,
 )
 
 /**
@@ -45,6 +49,8 @@ object OrbSettings {
     const val KEY_VOLUME_BUTTONS = "volume_buttons_enabled"
     const val KEY_HIDDEN_BY_TILE = "hidden_by_tile"
     const val KEY_WATCHDOG = "watchdog_enabled"
+    const val KEY_HIDE_IN_APPS = "hide_in_apps"
+    const val KEY_HIDE_VOLUME_IN_APPS = "hide_volume_in_apps"
     private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
     /** No longer used (the grid style was removed in 0.6.0); cleared on the next menu save. */
     private const val KEY_MENU_RADIAL = "menu_radial"
@@ -87,6 +93,8 @@ object OrbSettings {
             volumeButtonsEnabled = p.getBoolean(KEY_VOLUME_BUTTONS, false),
             hiddenByTile = p.getBoolean(KEY_HIDDEN_BY_TILE, false),
             watchdogEnabled = p.getBoolean(KEY_WATCHDOG, true),
+            hideInApps = p.getStringSet(KEY_HIDE_IN_APPS, null)?.toSet().orEmpty(),
+            hideVolumeInApps = p.getBoolean(KEY_HIDE_VOLUME_IN_APPS, true),
         )
     }
 
@@ -143,6 +151,17 @@ object OrbSettings {
             if (enabled) putBoolean(KEY_HIDDEN_BY_TILE, false)
         }
     }
+
+    fun setHideInApps(context: Context, packages: Set<String>) =
+        prefs(context).edit { putStringSet(KEY_HIDE_IN_APPS, packages.toSet()) }
+
+    fun setHideInApp(context: Context, pkg: String, hide: Boolean) {
+        val now = load(context).hideInApps
+        setHideInApps(context, if (hide) now + pkg else now - pkg)
+    }
+
+    fun setHideVolumeInApps(context: Context, hide: Boolean) =
+        prefs(context).edit { putBoolean(KEY_HIDE_VOLUME_IN_APPS, hide) }
 
     fun setWatchdogEnabled(context: Context, enabled: Boolean) =
         prefs(context).edit { putBoolean(KEY_WATCHDOG, enabled) }

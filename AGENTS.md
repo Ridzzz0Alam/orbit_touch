@@ -116,4 +116,7 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
 - **Phase 5 — Settings:** built so far: menu editor (1-12 items, add/replace/remove/swap), orb size,
   idle opacity, fade delay, double-tap speed, orb and volume-bar switches (each affects only itself)
   + Quick Settings tile (hides both together, `KEY_HIDDEN_BY_TILE`).
-  Not done: hide the orb in selected apps (`TYPE_WINDOW_STATE_CHANGED`).
+  "Hide in apps" done 2026-12-15 (tested on the OnePlus 7): `KEY_HIDE_IN_APPS` /
+  `KEY_HIDE_VOLUME_IN_APPS`; the service hides on `TYPE_WINDOW_STATE_CHANGED` of a chosen app,
+  ignoring System UI, `android` and the current keyboard; the row in the Appearance card reuses
+  Glimpse's `AppChooserDialog` (`showAllApps = false`), the layout the owner chose.
