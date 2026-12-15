@@ -4,7 +4,7 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.7.9 (versionCode 29)**, installed on both the OnePlus 7 and the S23 Ultra.
+**Current version: 0.6.7 (versionCode 31)**; today's work is collected under "Next version" in CHANGELOG.md and becomes 0.6.8 when the owner says so. The phones still report 0.8.1 until the next install.
 
 ## 2026-12-15
 
@@ -76,7 +76,7 @@ still open (see "Not tested yet" and "Still unchecked" below).
 | 1+2 | Floating orb + menu panel | ✅ Done and pushed |
 | 3 | Gestures & actions | ✅ Tested on the OnePlus 7 (2026-12-13); pinch / multi-finger gestures not done |
 | Glimpse | Wake screen for notifications | ✅ Steps 1 and 2 done (0.7.5), tested on the OnePlus 7 |
-| 4 | Staying alive | ✅ Done in 0.7.9 (tested on the OnePlus 7) |
+| 4 | Staying alive | ✅ Done on 2026-12-15 (tested on the OnePlus 7) |
 | 5 | Settings | 🟡 Built parts tested on the OnePlus 7 (2026-12-13); "hide orb in chosen apps" not done |
 | extra | Floating volume buttons, radial menu, redesigned app | ✅ Tested on both phones (2026-12-13) |
 
@@ -174,7 +174,6 @@ Note for later: deleting a gesture happens on one tap with no confirmation.
   `|`-separated tokens (`A:HOME`, `P:<package>`, `G:<gesture id>`); the old comma format is migrated.
 - **Gestures** are stored in screen pixels, so they replay at the same spot; one finger only.
 - **Git:** commit only as the owner, no AI co-author lines, push after each completed phase.
-- **Versions:** every update bumps `versionCode` (+1) and `versionName` in `app/build.gradle.kts`
-  and gets an entry in `CHANGELOG.md` (feature → minor, fix → patch). See `CHANGELOG.md`.
+- **Versions:** the version changes only when the owner says so (see CLAUDE.md); until then changes go under "Next version" in CHANGELOG.md.
 - `adb` lives at `~/Android/Sdk/platform-tools/adb` (not on PATH). Wireless debugging port changes
   after reboot: `adb connect <ip>:<port>`.

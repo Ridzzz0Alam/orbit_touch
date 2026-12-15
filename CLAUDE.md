@@ -14,11 +14,14 @@
   messages, so no AI account ever appears as a co-author or in the GitHub contributors list.
 - **Commit and push after every completed phase** (see Roadmap), once the build passes and the owner
   has confirmed the phase's checks on the phone. Never force-push.
-- **Every update gets a new version.** In the same commit as the change: bump `versionCode` by 1 and
-  `versionName` in `app/build.gradle.kts` by one step of the last digit, whatever the change
-  (0.6.0 → 0.6.1 → … → 0.6.9, then 0.6.9 → 0.7.0, the owner's rule from 2026-12-13), and add an entry
-  at the top of `CHANGELOG.md` (version, date, versionCode, what changed). The changelog will later
-  be shown inside the app, so write entries for the owner, not for developers.
+- **The version changes only when the owner says so** (owner's rule, 2026-12-15): when they say
+  "that's all for today" or ask for a new version. Until then keep `versionName` as it is (0.6.7 now)
+  and don't touch `versionCode`; add every change, in plain words, under "Next version (not numbered
+  yet)" at the top of `CHANGELOG.md`. Commits and pushes in between don't change the version.
+  When the owner says so: `versionName` goes one step of the last digit (0.6.7 → 0.6.8 … 0.6.9 →
+  0.7.0), `versionCode` +1 (it is 31 and only ever goes up, so it may be ahead of the name), and
+  the "Next version" section is renamed to that version with the date. The changelog will later be
+  shown inside the app, so write entries for the owner, not for developers.
 - Never commit `local.properties`, `build/`, `.gradle/`, APKs, keystores or secrets.
 
 ## What the app is
@@ -97,14 +100,14 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
   tap = one step, hold = repeat. Tested on the OnePlus 7 and pushed.
 - **Radial menu** (extra, 2026-12-13): iPhone-style ring only (the classic grid was removed in
   0.6.0), holds 1-12 items (`overlay/RadialLayout.kt`); the menu opens next to the orb.
-  Current version: see `CHANGELOG.md` (0.6.7 on 2026-12-13; ring size follows the item count). The owner prefers the original
+  Current version: see `CHANGELOG.md` (ring size follows the item count since 0.6.7). The owner prefers the original
   menu open/close animation: the 0.6.5/0.6.6 rework (delayed start, persistent window) was reverted.
 - **Glimpse phase** (owner's choice: before Phase 4, 2026-12-15) — like the "Glimpse Notifications"
-  app. Step 1 built in 0.6.9/0.7.0, awaiting on-phone testing: wake the screen for notifications from
-  chosen apps or all apps, screen-on time 0-10 s (0 = phone's own timeout), quiet hours, follow Do Not Disturb (Glimpse tab). Step 1 done
-  (0.7.4). Step 2 done in 0.7.5 (tested on the OnePlus 7): pocket mode (one proximity reading per
+  app. Built on 2026-12-15: wake the screen for notifications from
+  chosen apps or all apps, screen-on time 0-10 s (0 = phone's own timeout), quiet hours, follow Do Not Disturb (Glimpse tab). Step 1 done.
+  Step 2 done (tested on the OnePlus 7): pocket mode (one proximity reading per
   notification) and the lock-screen preview card (`overlay/GlimpseCard.kt`, "Hide message text").
-- **Phase 4 — Staying alive:** done in 0.7.9 (tested on the OnePlus 7, installed on both): `util/Watchdog.kt` warns
+- **Phase 4 — Staying alive:** done on 2026-12-15 (tested on the OnePlus 7, installed on both): `util/Watchdog.kt` warns
   with a notification when the accessibility service is off or on-but-not-running; the Glimpse
   listener watches `ENABLED_ACCESSIBILITY_SERVICES` with a ContentObserver (no polling) and checks
   15 s after connecting; `service/BootReceiver` checks after boot / app update (OnePlus blocks

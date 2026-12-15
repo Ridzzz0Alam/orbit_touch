@@ -1,13 +1,14 @@
 # Orbit Touch — version history
 
-Every change that goes onto the phones is an update with its own version. The version lives in
+Each version collects the changes from a stretch of work. The version lives in
 `app/build.gradle.kts` (`versionName` / `versionCode`) and shows in Android's App info. Later this
 list will also be shown inside the app.
 
 **How versions go up** (`MAJOR.MINOR.PATCH`):
-- Since 0.6.0 every update, big or small, moves the last digit up by one: 0.6.0 → 0.6.1 → … → 0.6.9,
-  and after 0.6.9 comes 0.7.0 (then 0.7.1 … 0.7.9 → 0.8.0, and so on)
-- `versionCode` goes up by 1 with every update, no matter what kind
+- Since 2026-12-15 the version changes only when the owner says so (usually "that's all for
+  today"). Everything done until then is collected under "Next version" at the top.
+- Each new version moves the last digit up by one: 0.6.7 → 0.6.8 → … → 0.6.9, then 0.7.0
+- `versionCode` (Android's internal number) only ever goes up, so it can be ahead of the version name
 - 1.0.0 once Phases 1–5 are finished
 
 Versions before 0.4.1 were numbered afterwards from the git history; those builds themselves still
@@ -15,17 +16,17 @@ reported "1.0".
 
 ---
 
-## 0.8.1 — 2026-12-15 (versionCode 31)
+## Next version (not numbered yet) — changes since 0.6.7
+The version stays 0.6.7 until the owner says the day's work is done; then all of this becomes 0.6.8.
+
 - Improved: in Glimpse's Apps card, "All apps" now stands out clearly with a highlighted badge,
   total app count, and row of app icons (tapping it opens Choose apps). The Choose apps dialog also
   shows a live count badge ("All N selected", "X of N selected", or "None selected").
 
-## 0.8.0 — 2026-12-15 (versionCode 30)
 - Changed: cleaned up the Orb tab — removed the long "Keep Orbit Touch running" battery guide and
   ADB box, tucked the "Warn if Orbit Touch stops" switch neatly inside the collapsible setup card,
   and removed the subtitle text below the "Orbit Touch" heading.
 
-## 0.7.9 — 2026-12-15 (versionCode 29)
 - New: **Warning when Orbit Touch stops.** If Android switches off Orbit Touch's accessibility
   service (after an update, a crash or a battery clean-up), you get a notification instead of the
   orb just disappearing. Tap it to go straight to the switch.
@@ -39,7 +40,6 @@ reported "1.0".
   (Samsung: Never sleeping apps; OnePlus: Don't optimize, allow auto-launch and lock in Recents) and buttons that
   open the right settings page.
 
-## 0.7.8 — 2026-12-15 (versionCode 28)
 - Changed: expanding the preview card with ▾ keeps the screen on for at least 8 seconds, so
   there's time to read the whole message. Collapsing it goes back to your normal screen-on time.
 - Fixed: messages with line breaks stay on one line in the small card, and the expanded card no
@@ -47,14 +47,12 @@ reported "1.0".
 - Fixed: the ▾ arrow only reacts to taps on the arrow itself, and touching a card that's already
   sliding away no longer brings it back.
 
-## 0.7.7 — 2026-12-15 (versionCode 27)
 - Changed: the Glimpse preview card now looks like Samsung's pop-up notification: a compact pill
   at the top with a round app icon, the sender in bold and the message on one line. It's about
   three quarters of the screen wide and centred, and narrower for short messages.
   - Tap the ▾ arrow to expand it and read the whole message, with the app name and time.
   - Tap anywhere else to open the notification, or swipe it sideways or up to dismiss it, as before.
 
-## 0.7.6 — 2026-12-15 (versionCode 26)
 - Fixed: replacing or swapping app shortcuts in the menu editor now updates the app icon right away
   instead of keeping the previous app's icon, and icons no longer flash a Home icon while loading.
 - Fixed: Glimpse no longer switches off the screen during a phone call, no longer wakes for silent
@@ -71,7 +69,6 @@ reported "1.0".
   lists all 11 controls in an even grid, and the Glimpse switch reflects when notification access is
   off).
 
-## 0.7.5 — 2026-12-15 (versionCode 25)
 - New: **Preview card** in Glimpse. When a notification lights up the screen, a card at the top
   of the lock screen shows the app, the title and the message. Tap it to open the notification
   (the phone asks you to unlock first), or swipe it sideways or up to dismiss it. It disappears
@@ -84,24 +81,19 @@ reported "1.0".
   another app lit it for the same notification).
 - New README with screenshots.
 
-## 0.7.4 — 2026-12-15 (versionCode 24)
 - Fixed: switching "All apps" off in Glimpse's app list now unticks every app, instead of leaving
   them all ticked. Unticking a single app still keeps all the others ticked.
 
-## 0.7.3 — 2026-12-15 (versionCode 23)
 - Fixed: in Glimpse's app list, ticking every app again now switches "All apps" back on by itself.
 
-## 0.7.2 — 2026-12-15 (versionCode 22)
 - Faster: unticking an app in Glimpse's list no longer stutters. App icons now load in the
   background and are remembered, which also makes the app lists in the menu editor smoother.
 - Changed: when more than 8 apps are chosen, Glimpse's Apps card shows the number and a row of
   icons instead of one long list. Use "Choose apps" to change them.
 
-## 0.7.1 — 2026-12-15 (versionCode 21)
 - Changed: with "All apps" on, Glimpse's app list now shows every app ticked. Untick any app and
   "All apps" switches off by itself, with all the other apps still ticked.
 
-## 0.7.0 — 2026-12-15 (versionCode 20)
 - Changed: Glimpse's screen-on time is now 0–10 seconds (5 at first). 0 means Orbit Touch doesn't
   switch the screen off itself and the phone's own screen timeout decides.
 - New: "All apps" switch at the top of Glimpse's app list. Every app, including ones installed later,
@@ -110,7 +102,6 @@ reported "1.0".
   button again. The Quick Settings tile still hides and shows both together. While the tile has
   hidden them, turning either switch on in the app brings things back.
 
-## 0.6.9 — 2026-12-15 (versionCode 19)
 - New: **Glimpse** tab. When a notification arrives while the screen is off, the lock screen
   lights up so you can see it without touching the phone, then switches off again by itself.
   - Choose which apps may wake the screen (none are chosen at first).
@@ -120,7 +111,6 @@ reported "1.0".
   - Needs "Notification access" turned on once for "Orbit Touch Glimpse". It only looks at which
     app a notification comes from; messages are never read or saved.
 
-## 0.6.8 — 2026-12-15 (versionCode 18)
 - Changed: turning the orb off from the Quick Settings tile (or the "Show orb" switch) now hides
   the floating volume buttons too. Turning the orb back on brings both back.
 
