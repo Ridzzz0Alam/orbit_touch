@@ -4,7 +4,7 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.7.0 (versionCode 20)**, on the OnePlus 7 only (S23 Ultra still has 0.6.7).
+**Current version: 0.7.1 (versionCode 21)**, on the OnePlus 7 only (S23 Ultra still has 0.6.7).
 
 ## 2026-12-15
 
@@ -14,9 +14,11 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
   invisible `WakeActivity` that turns the screen on over the lock screen; no wake locks.
 - 0.6.9 = Glimpse step 1 (Glimpse tab): wake for chosen apps, screen-on time 5-30 s (then the
   screen is switched off via the accessibility service's lock action), quiet hours, follow Do Not
-  Disturb. Awaiting the owner's test on the OnePlus 7; not committed until confirmed.
+  Disturb. Confirmed on the OnePlus 7, pushed with 0.7.0.
 - 0.7.0: screen-on time 0-10 s (0 = phone's own timeout), "All apps" option, and the app's orb /
-  volume switches are separate again while the Quick Settings tile hides both. Awaiting test.
+  volume switches are separate again while the Quick Settings tile hides both. Confirmed, pushed.
+- 0.7.1: with "All apps" on, the list shows every app ticked; unticking one turns "All apps" off
+  and keeps the rest ticked. Awaiting test.
 - Glimpse step 2 (not started): pocket mode (proximity sensor, OnePlus 7 sensor known to
   misreport) and an on-screen preview card with "hide content while locked".
 

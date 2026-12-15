@@ -1319,7 +1319,7 @@ private val NoOpCallbacks = SettingsCallbacks(
     resetMenu = {},
     recordGesture = {},
     deleteGesture = {},
-    glimpse = GlimpseCallbacks({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}),
+    glimpse = GlimpseCallbacks({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}),
 )
 
 @Preview(name = "Settings Dark", showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

@@ -74,6 +74,13 @@ object GlimpseSettings {
     fun setAllApps(context: Context, on: Boolean) =
         prefs(context).edit { putBoolean(KEY_ALL_APPS, on) }
 
+    /** Turns "All apps" off and keeps exactly [apps] chosen, in one save. */
+    fun setChosenApps(context: Context, apps: Set<String>) =
+        prefs(context).edit {
+            putBoolean(KEY_ALL_APPS, false)
+            putStringSet(KEY_APPS, apps)
+        }
+
     fun setScreenOnSeconds(context: Context, s: Int) =
         prefs(context).edit { putInt(KEY_SCREEN_ON_S, s.coerceIn(SCREEN_ON_S_RANGE)) }
 

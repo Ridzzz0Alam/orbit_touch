@@ -15,6 +15,10 @@ reported "1.0".
 
 ---
 
+## 0.7.1 — 2026-12-15 (versionCode 21)
+- Changed: with "All apps" on, Glimpse's app list now shows every app ticked. Untick any app and
+  "All apps" switches off by itself, with all the other apps still ticked.
+
 ## 0.7.0 — 2026-12-15 (versionCode 20)
 - Changed: Glimpse's screen-on time is now 0–10 seconds (5 at first). 0 means Orbit Touch doesn't
   switch the screen off itself and the phone's own screen timeout decides.

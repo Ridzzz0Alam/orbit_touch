@@ -72,6 +72,7 @@ class MainActivity : ComponentActivity() {
                 setEnabled = { save { GlimpseSettings.setEnabled(this, it) } },
                 setAppAllowed = { pkg, on -> save { GlimpseSettings.setAppAllowed(this, pkg, on) } },
                 setAllApps = { save { GlimpseSettings.setAllApps(this, it) } },
+                setChosenApps = { save { GlimpseSettings.setChosenApps(this, it) } },
                 setScreenOnSeconds = { save { GlimpseSettings.setScreenOnSeconds(this, it) } },
                 setQuietEnabled = { save { GlimpseSettings.setQuietEnabled(this, it) } },
                 setQuietStart = { save { GlimpseSettings.setQuietStart(this, it) } },

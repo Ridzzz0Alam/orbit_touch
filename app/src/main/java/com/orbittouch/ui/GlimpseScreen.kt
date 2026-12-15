@@ -57,6 +57,8 @@ class GlimpseCallbacks(
     val setEnabled: (Boolean) -> Unit,
     val setAppAllowed: (pkg: String, allowed: Boolean) -> Unit,
     val setAllApps: (Boolean) -> Unit,
+    /** Switches "All apps" off and keeps exactly these apps ticked. */
+    val setChosenApps: (Set<String>) -> Unit,
     val setScreenOnSeconds: (Int) -> Unit,
     val setQuietEnabled: (Boolean) -> Unit,
     val setQuietStart: (Int) -> Unit,
@@ -187,6 +189,7 @@ private fun GlimpseAppsCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
             allApps = g.allApps,
             onToggle = cb.setAppAllowed,
             onAllApps = cb.setAllApps,
+            onChosenApps = cb.setChosenApps,
             onDismiss = { choosing = false },
         )
     }
@@ -199,8 +202,18 @@ private fun AppChooserDialog(
     allApps: Boolean,
     onToggle: (String, Boolean) -> Unit,
     onAllApps: (Boolean) -> Unit,
+    onChosenApps: (Set<String>) -> Unit,
     onDismiss: () -> Unit,
 ) {
+    // With "All apps" on, every app shows ticked. Unticking one turns "All apps" off and keeps
+    // all the others ticked.
+    fun toggle(pkg: String, on: Boolean) {
+        if (allApps && !on) {
+            onChosenApps(apps.orEmpty().map { it.packageName }.toSet() - pkg)
+        } else if (!allApps) {
+            onToggle(pkg, on)
+        }
+    }
     var query by rememberSaveable { mutableStateOf("") }
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(
@@ -235,7 +248,7 @@ private fun AppChooserDialog(
                     Switch(checked = allApps, onCheckedChange = onAllApps)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                if (!allApps) OutlinedTextField(
+                OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
                     placeholder = { Text("Search apps") },
@@ -244,14 +257,7 @@ private fun AppChooserDialog(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
                 )
                 Box(Modifier.weight(1f)) {
-                    if (allApps) {
-                        Text(
-                            "Turn off \"All apps\" to pick apps one by one.",
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.align(Alignment.Center).padding(24.dp),
-                        )
-                    } else if (apps == null) {
+                    if (apps == null) {
                         CircularProgressIndicator(Modifier.align(Alignment.Center))
                     } else {
                         val q = query.trim()
@@ -265,19 +271,19 @@ private fun AppChooserDialog(
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
                         ) {
                             items(shown, key = { it.packageName }) { app ->
-                                val on = app.packageName in chosen
+                                val on = allApps || app.packageName in chosen
                                 Row(
                                     Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
-                                        .clickable { onToggle(app.packageName, !on) }
+                                        .clickable { toggle(app.packageName, !on) }
                                         .padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
                                     EntryBadge(MenuEntry.App(app.packageName), size = 36.dp)
                                     Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                    Checkbox(checked = on, onCheckedChange = { onToggle(app.packageName, it) })
+                                    Checkbox(checked = on, onCheckedChange = { toggle(app.packageName, it) })
                                 }
                             }
                         }
