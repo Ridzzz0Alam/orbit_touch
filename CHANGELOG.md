@@ -16,9 +16,7 @@ reported "1.0".
 
 ---
 
-## Next version (not numbered yet) — changes since 0.6.7
-These changes are already on the phone. They get the version number 0.6.8 when the day's work is done.
-
+## 0.6.8 — 2026-12-15 (versionCode 32)
 - New: **Glimpse screen wake.** Lights up your lock screen when notifications arrive from your chosen apps (or all apps), with quiet hours, Do Not Disturb support, and pocket mode so the screen stays off in your pocket or bag.
 - New: **Lock-screen notification pill.** Shows a compact pop-up pill at the top of the lock screen. Tap the arrow to read the full message, tap the pill to open the app, or swipe away. Includes a privacy toggle to hide message text and a live preview in settings.
 - New: **Hide in apps.** Automatically hides the floating orb (and optionally the volume bar) while full-screen apps like games or videos are open, then brings it back when you leave.

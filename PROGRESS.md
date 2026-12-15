@@ -4,7 +4,7 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.6.7 (versionCode 31)**; today's work is collected under "Next version" in CHANGELOG.md and becomes 0.6.8 when the owner says so. The phones still report 0.8.1 until the next install.
+**Current version: 0.6.8 (versionCode 32)**, released 2026-12-15 at the end of the day, on both phones. New changes go under "Next version" in CHANGELOG.md until the owner says that's all for the day.
 
 ## 2026-12-15
 
