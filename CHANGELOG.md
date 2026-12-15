@@ -19,113 +19,12 @@ reported "1.0".
 ## Next version (not numbered yet) — changes since 0.6.7
 These changes are already on the phone. They get the version number 0.6.8 when the day's work is done.
 
-- New: **Version tag & in-app "What's new"** at the bottom of the Orb tab. Tap it to see the
-  installed version and read the full version history inside the app.
-- New: **Live preview of the Glimpse notification pill** on the Glimpse tab. Tap the pill to test
-  expanding and collapsing it, and watch it update immediately when toggling "Hide message text".
-- Improved: the Glimpse tab now has shorter, cleaner descriptions and folds away its extra options
-  while Glimpse is switched off.
-- Improved: deleting a recorded gesture or tapping Reset (orb or menu) now asks for confirmation
-  first, so you can't wipe them by accident.
-- Fixed: the Quick Settings tile preview on the Gestures tab now matches the real tile ("Off in
-  app" when both the orb and volume bar are off), and the "Hide in apps" row now has a divider and
-  arrow matching the other rows.
-
-- New: **Hide in apps** (Orb tab → Appearance & Behavior). Pick apps such as games or video, and the
-  orb gets out of the way while one of them is open, then comes back when you leave it.
-  - "Hide the volume bar too" decides whether the + / − bar hides as well (on by default).
-  - Pulling down the notification shade or typing on the keyboard doesn't bring the orb back;
-    switching to another app or the home screen does.
-
-- Improved: in Glimpse's Apps card, "All apps" now stands out clearly with a highlighted badge,
-  total app count, and row of app icons (tapping it opens Choose apps). The Choose apps dialog also
-  shows a live count badge ("All N selected", "X of N selected", or "None selected").
-
-- Changed: cleaned up the Orb tab — removed the subtitle text below the "Orbit Touch" heading.
-
-- New: **Warning when Orbit Touch stops.** If Android switches off Orbit Touch's accessibility
-  service (after an update, a crash or a battery clean-up), you get a notification instead of the
-  orb just disappearing. Tap it to go straight to the switch.
-  - It also warns when the service is switched on but didn't start, which can happen after an
-    update. Turning Orbit Touch off and on again fixes that.
-  - It checks once after the phone restarts and after each update of the app.
-  - It works best with Glimpse's notification access on. You can turn the warning off with
-    "Warn if Orbit Touch stops" in the setup card.
-- New: **Notifications** step in the setup card. Android 13 and newer asks once, so the warning can appear.
-
-- Changed: expanding the preview card with ▾ keeps the screen on for at least 8 seconds, so
-  there's time to read the whole message. Collapsing it goes back to your normal screen-on time.
-- Fixed: messages with line breaks stay on one line in the small card, and the expanded card no
-  longer shows the app name twice.
-- Fixed: the ▾ arrow only reacts to taps on the arrow itself, and touching a card that's already
-  sliding away no longer brings it back.
-
-- Changed: the Glimpse preview card now looks like Samsung's pop-up notification: a compact pill
-  at the top with a round app icon, the sender in bold and the message on one line. It's about
-  three quarters of the screen wide and centred, and narrower for short messages.
-  - Tap the ▾ arrow to expand it and read the whole message, with the app name and time.
-  - Tap anywhere else to open the notification, or swipe it sideways or up to dismiss it, as before.
-
-- Fixed: replacing or swapping app shortcuts in the menu editor now updates the app icon right away
-  instead of keeping the previous app's icon, and icons no longer flash a Home icon while loading.
-- Fixed: Glimpse no longer switches off the screen during a phone call, no longer wakes for silent
-  updates to notifications that were already there before a restart, and skips hidden system
-  services when "All apps" is turned on.
-- Fixed: unlocking the phone right as a notification arrives (or while pocket mode is checking the
-  sensor) can no longer pop up the preview card over an unlocked app, and a new notification
-  arriving right after dismissing the card no longer makes the new card disappear.
-- Fixed: lock-screen taps work right away when Glimpse wakes the screen, and swiping the preview
-  card sideways glides smoothly all the way off the screen edge.
-- Fixed: the Quick Settings tile now shows "Off in app" when both the orb and volume bar are turned
-  off inside the app (and tapping it turns the orb back on).
-- Fixed: small display fixes in settings (volume-bar-only header text, Device submenu preview now
-  lists all 11 controls in an even grid, and the Glimpse switch reflects when notification access is
-  off).
-
-- New: **Preview card** in Glimpse. When a notification lights up the screen, a card at the top
-  of the lock screen shows the app, the title and the message. Tap it to open the notification
-  (the phone asks you to unlock first), or swipe it sideways or up to dismiss it. It disappears
-  when the screen goes off, when you unlock, or when the notification is cleared elsewhere.
-  - "Hide message text" shows only which app it's from.
-- New: **Pocket mode** in Glimpse (on at first). The proximity sensor is checked first, so the
-  screen stays dark in a pocket, a bag or face down. The sensor is only switched on for a moment
-  when a notification arrives.
-- The card also appears when the phone is locked and the screen is already on (for example, when
-  another app lit it for the same notification).
-- New README with screenshots.
-
-- Fixed: switching "All apps" off in Glimpse's app list now unticks every app, instead of leaving
-  them all ticked. Unticking a single app still keeps all the others ticked.
-
-- Fixed: in Glimpse's app list, ticking every app again now switches "All apps" back on by itself.
-
-- Faster: unticking an app in Glimpse's list no longer stutters. App icons now load in the
-  background and are remembered, which also makes the app lists in the menu editor smoother.
-- Changed: when more than 8 apps are chosen, Glimpse's Apps card shows the number and a row of
-  icons instead of one long list. Use "Choose apps" to change them.
-
-- Changed: with "All apps" on, Glimpse's app list now shows every app ticked. Untick any app and
-  "All apps" switches off by itself, with all the other apps still ticked.
-
-- Changed: Glimpse's screen-on time is now 0–10 seconds (5 at first). 0 means Orbit Touch doesn't
-  switch the screen off itself and the phone's own screen timeout decides.
-- New: "All apps" switch at the top of Glimpse's app list. Every app, including ones installed later,
-  can then wake the screen.
-- Changed: the "Floating Orb" and "Volume Bar" switches in the app now only affect their own
-  button again. The Quick Settings tile still hides and shows both together. While the tile has
-  hidden them, turning either switch on in the app brings things back.
-
-- New: **Glimpse** tab. When a notification arrives while the screen is off, the lock screen
-  lights up so you can see it without touching the phone, then switches off again by itself.
-  - Choose which apps may wake the screen (none are chosen at first).
-  - Choose how long the screen stays on (5–30 seconds). Unlocking keeps it on as normal.
-  - Quiet hours (for example 22:00–07:00) and an option to follow Do Not Disturb.
-  - Silent notifications, ongoing ones (music, downloads) and quiet updates never wake the screen.
-  - Needs "Notification access" turned on once for "Orbit Touch Glimpse". It only looks at which
-    app a notification comes from; messages are never read or saved.
-
-- Changed: turning the orb off from the Quick Settings tile (or the "Show orb" switch) now hides
-  the floating volume buttons too. Turning the orb back on brings both back.
+- New: **Glimpse screen wake** — lights up your lock screen when notifications arrive from your chosen apps (or all apps), with quiet hours, Do Not Disturb support, and pocket mode so the screen stays off in your pocket or bag.
+- New: **Lock-screen notification pill** — shows a compact pop-up pill at the top of the lock screen. Tap the arrow to read the full message, tap the pill to open the app, or swipe away. Includes a privacy toggle to hide message text and a live preview in settings.
+- New: **Hide in apps** — automatically hides the floating orb (and optionally the volume bar) while full-screen apps like games or videos are open, then brings it back when you leave.
+- New: **Stop alerts** — sends a notification with a quick shortcut if Android turns Orbit Touch off after an update or battery clean-up.
+- Improved: **Cleaner, safer settings** — asks before resetting your orb, menu, or deleting gestures; folds away extra Glimpse options while off; adds an "All apps" badge and this "What's new" screen.
+- Fixed: **Smoother & more reliable** — faster app icon loading, accurate Quick Settings tile status, and no screen shut-off during phone calls.
 
 ## 0.6.7 — 2026-12-13 (versionCode 17)
 - Changed back: the menu's opening and closing animation is exactly as it was in 0.6.4 again.
