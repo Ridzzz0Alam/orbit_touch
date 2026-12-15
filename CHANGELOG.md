@@ -1,8 +1,8 @@
 # Orbit Touch — version history
 
 Each version collects the changes from a stretch of work. The version lives in
-`app/build.gradle.kts` (`versionName` / `versionCode`) and shows in Android's App info. Later this
-list will also be shown inside the app.
+`app/build.gradle.kts` (`versionName` / `versionCode`) and shows in Android's App info. This
+list is also shown inside the app: tap the version tag at the bottom of the Orb tab ("What's new").
 
 **How versions go up** (`MAJOR.MINOR.PATCH`):
 - Since 2026-12-15 the version changes only when the owner says so (usually "that's all for
