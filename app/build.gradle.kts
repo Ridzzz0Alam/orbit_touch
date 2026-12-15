@@ -1,6 +1,30 @@
+import org.gradle.api.DefaultTask
+import org.gradle.api.file.DirectoryProperty
+import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.PathSensitive
+import org.gradle.api.tasks.PathSensitivity
+import org.gradle.api.tasks.TaskAction
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+}
+
+abstract class CopyChangelogTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val changelogFile: RegularFileProperty
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @TaskAction
+    fun copy() {
+        val out = outputDir.get().asFile.apply { mkdirs() }
+        changelogFile.get().asFile.copyTo(out.resolve("CHANGELOG.md"), overwrite = true)
+    }
 }
 
 android {
@@ -34,6 +58,16 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val taskName = "copyChangelog${variant.name.replaceFirstChar { it.uppercase() }}"
+        val copyTask = tasks.register<CopyChangelogTask>(taskName) {
+            changelogFile.set(rootProject.layout.projectDirectory.file("CHANGELOG.md"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(copyTask, CopyChangelogTask::outputDir)
     }
 }
 

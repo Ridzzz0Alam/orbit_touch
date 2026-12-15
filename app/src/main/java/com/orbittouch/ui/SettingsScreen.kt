@@ -43,6 +43,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -146,6 +147,7 @@ fun SettingsScreen(state: SetupState, cb: SettingsCallbacks) {
     var setupExpanded by rememberSaveable(state.accessibilityOn) {
         mutableStateOf(!state.accessibilityOn)
     }
+    var showWhatsNew by remember { mutableStateOf(false) }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -223,6 +225,7 @@ fun SettingsScreen(state: SetupState, cb: SettingsCallbacks) {
                             )
                             TapActionsCard(state.config, cb)
                             AppearanceCard(state.config, cb)
+                            VersionFooterButton(onClick = { showWhatsNew = true })
                         }
 
                         SettingsTab.MENU -> {
@@ -245,6 +248,10 @@ fun SettingsScreen(state: SetupState, cb: SettingsCallbacks) {
                 }
             }
         }
+    }
+
+    if (showWhatsNew) {
+        WhatsNewDialog(onDismiss = { showWhatsNew = false })
     }
 }
 
@@ -915,6 +922,8 @@ private fun TapActionsCard(config: OrbConfig, cb: SettingsCallbacks) {
 
 @Composable
 private fun AppearanceCard(config: OrbConfig, cb: SettingsCallbacks) {
+    var confirmReset by remember { mutableStateOf(false) }
+
     SectionCard(
         title = "Appearance & Behavior",
         subtitle = "Adjustments update the live orb and volume bar immediately.",
@@ -946,13 +955,14 @@ private fun AppearanceCard(config: OrbConfig, cb: SettingsCallbacks) {
             onChange = { cb.setFadeDelayMs((it / 1000f).roundToInt() * 1000L) },
         )
 
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
         HideInAppsRow(config, cb)
 
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.End,
         ) {
-            TextButton(onClick = cb.resetOrb) {
+            TextButton(onClick = { confirmReset = true }) {
                 UiIcon(
                     UiGlyphs.REFRESH,
                     tint = MaterialTheme.colorScheme.primary,
@@ -962,6 +972,25 @@ private fun AppearanceCard(config: OrbConfig, cb: SettingsCallbacks) {
                 Text("Reset orb & taps")
             }
         }
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text("Reset orb & taps?") },
+            text = { Text("This restores orb size, opacity, fade delay, and tap actions to defaults.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmReset = false
+                        cb.resetOrb()
+                    },
+                ) { Text("Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReset = false }) { Text("Cancel") }
+            },
+        )
     }
 }
 
@@ -977,6 +1006,7 @@ private fun HideInAppsRow(config: OrbConfig, cb: SettingsCallbacks) {
             .clickable { choosing = true }
             .padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Column(Modifier.weight(1f)) {
             Text("Hide in apps", style = MaterialTheme.typography.bodyLarge)
@@ -998,6 +1028,11 @@ private fun HideInAppsRow(config: OrbConfig, cb: SettingsCallbacks) {
                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp),
             )
         }
+        UiIcon(
+            UiGlyphs.CHEVRON_RIGHT,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(18.dp),
+        )
     }
     if (config.hideInApps.isNotEmpty()) {
         SwitchRow(
@@ -1109,6 +1144,8 @@ private fun DeviceSubmenuPreviewCard() {
 
 @Composable
 private fun GesturesCard(gestures: List<RecordedGesture>, cb: SettingsCallbacks) {
+    var pendingDelete by remember { mutableStateOf<RecordedGesture?>(null) }
+
     SectionCard(
         title = "Recorded Gestures",
         subtitle = "Record a tap, swipe, or path once, then trigger it over any app from the orb or menu.",
@@ -1164,7 +1201,7 @@ private fun GesturesCard(gestures: List<RecordedGesture>, cb: SettingsCallbacks)
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        IconButton(onClick = { cb.deleteGesture(g) }) {
+                        IconButton(onClick = { pendingDelete = g }) {
                             UiIcon(
                                 UiGlyphs.DELETE,
                                 tint = MaterialTheme.colorScheme.error,
@@ -1188,11 +1225,32 @@ private fun GesturesCard(gestures: List<RecordedGesture>, cb: SettingsCallbacks)
             Text("Record new gesture")
         }
     }
+
+    pendingDelete?.let { g ->
+        AlertDialog(
+            onDismissRequest = { pendingDelete = null },
+            title = { Text("Delete \"${g.name}\"?") },
+            text = { Text("This also removes it from your menu and tap actions.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingDelete = null
+                        cb.deleteGesture(g)
+                    },
+                    colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
+                ) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingDelete = null }) { Text("Cancel") }
+            },
+        )
+    }
 }
 
 @Composable
 private fun QuickTileCard(state: SetupState) {
-    val active = state.accessibilityOn && !state.config.hiddenByTile
+    val anyEnabled = state.config.orbEnabled || state.config.volumeButtonsEnabled
+    val active = state.accessibilityOn && anyEnabled && !state.config.hiddenByTile
     SectionCard(
         title = "Quick Settings Tile",
         subtitle = "Pull down Quick Settings → Edit → drag \"Orbit Touch\" into your tiles to hide or show the orb and the volume bar together from anywhere.",
@@ -1238,6 +1296,7 @@ private fun QuickTileCard(state: SetupState) {
                 Text(
                     when {
                         !state.accessibilityOn -> "Service off"
+                        !anyEnabled -> "Off in app"
                         !state.config.hiddenByTile -> "Shown"
                         else -> "Hidden"
                     },

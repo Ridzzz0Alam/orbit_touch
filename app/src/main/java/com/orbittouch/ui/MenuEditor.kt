@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.MaterialTheme
@@ -77,6 +78,7 @@ fun MenuEditorCard(
     val context = LocalContext.current
     var selected by remember { mutableStateOf<Int?>(null) }
     var pickTarget by remember { mutableStateOf<PickTarget?>(null) }
+    var confirmReset by remember { mutableStateOf(false) }
     // The layout can shrink (e.g. a deleted gesture) while a tile is selected.
     val sel = selected?.takeIf { it in layout.indices }
 
@@ -231,7 +233,7 @@ fun MenuEditorCard(
                             Spacer(Modifier.width(6.dp))
                             Text("Add item")
                         }
-                        TextButton(onClick = onReset) {
+                        TextButton(onClick = { confirmReset = true }) {
                             UiIcon(
                                 UiGlyphs.REFRESH,
                                 tint = MaterialTheme.colorScheme.primary,
@@ -261,6 +263,26 @@ fun MenuEditorCard(
                 selected = null
             },
             onDismiss = { pickTarget = null },
+        )
+    }
+
+    if (confirmReset) {
+        AlertDialog(
+            onDismissRequest = { confirmReset = false },
+            title = { Text("Reset menu?") },
+            text = { Text("This restores the default menu items.") },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmReset = false
+                        selected = null
+                        onReset()
+                    },
+                ) { Text("Reset") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmReset = false }) { Text("Cancel") }
+            },
         )
     }
 }

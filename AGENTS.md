@@ -20,8 +20,8 @@
   yet)" at the top of `CHANGELOG.md`. Commits and pushes in between don't change the version.
   When the owner says so: `versionName` goes one step of the last digit (0.6.7 → 0.6.8 … 0.6.9 →
   0.7.0), `versionCode` +1 (it is 31 and only ever goes up, so it may be ahead of the name), and
-  the "Next version" section is renamed to that version with the date. The changelog will later be
-  shown inside the app, so write entries for the owner, not for developers.
+  the "Next version" section is renamed to that version with the date. The changelog is shown inside the app
+  (What's new, bundled as an asset at build time), so write entries for the owner, not for developers.
 - Never commit `local.properties`, `build/`, `.gradle/`, APKs, keystores or secrets.
 
 ## What the app is

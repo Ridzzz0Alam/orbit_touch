@@ -17,7 +17,19 @@ reported "1.0".
 ---
 
 ## Next version (not numbered yet) — changes since 0.6.7
-The version stays 0.6.7 until the owner says the day's work is done; then all of this becomes 0.6.8.
+These changes are already on the phone. They get the version number 0.6.8 when the day's work is done.
+
+- New: **Version tag & in-app "What's new"** at the bottom of the Orb tab. Tap it to see the
+  installed version and read the full version history inside the app.
+- New: **Live preview of the Glimpse notification pill** on the Glimpse tab. Tap the pill to test
+  expanding and collapsing it, and watch it update immediately when toggling "Hide message text".
+- Improved: the Glimpse tab now has shorter, cleaner descriptions and folds away its extra options
+  while Glimpse is switched off.
+- Improved: deleting a recorded gesture or tapping Reset (orb or menu) now asks for confirmation
+  first, so you can't wipe them by accident.
+- Fixed: the Quick Settings tile preview on the Gestures tab now matches the real tile ("Off in
+  app" when both the orb and volume bar are off), and the "Hide in apps" row now has a divider and
+  arrow matching the other rows.
 
 - New: **Hide in apps** (Orb tab → Appearance & Behavior). Pick apps such as games or video, and the
   orb gets out of the way while one of them is open, then comes back when you leave it.
@@ -29,9 +41,7 @@ The version stays 0.6.7 until the owner says the day's work is done; then all of
   total app count, and row of app icons (tapping it opens Choose apps). The Choose apps dialog also
   shows a live count badge ("All N selected", "X of N selected", or "None selected").
 
-- Changed: cleaned up the Orb tab — removed the long "Keep Orbit Touch running" battery guide and
-  ADB box, tucked the "Warn if Orbit Touch stops" switch neatly inside the collapsible setup card,
-  and removed the subtitle text below the "Orbit Touch" heading.
+- Changed: cleaned up the Orb tab — removed the subtitle text below the "Orbit Touch" heading.
 
 - New: **Warning when Orbit Touch stops.** If Android switches off Orbit Touch's accessibility
   service (after an update, a crash or a battery clean-up), you get a notification instead of the
@@ -39,12 +49,9 @@ The version stays 0.6.7 until the owner says the day's work is done; then all of
   - It also warns when the service is switched on but didn't start, which can happen after an
     update. Turning Orbit Touch off and on again fixes that.
   - It checks once after the phone restarts and after each update of the app.
-  - It works best with Glimpse's notification access on. You can turn the warning off under
-    "Keep Orbit Touch running".
+  - It works best with Glimpse's notification access on. You can turn the warning off with
+    "Warn if Orbit Touch stops" in the setup card.
 - New: **Notifications** step in the setup card. Android 13 and newer asks once, so the warning can appear.
-- New: **Keep Orbit Touch running** card on the Orb tab, with the battery steps for your phone
-  (Samsung: Never sleeping apps; OnePlus: Don't optimize, allow auto-launch and lock in Recents) and buttons that
-  open the right settings page.
 
 - Changed: expanding the preview card with ▾ keeps the screen on for at least 8 seconds, so
   there's time to read the whole message. Collapsing it goes back to your normal screen-on time.

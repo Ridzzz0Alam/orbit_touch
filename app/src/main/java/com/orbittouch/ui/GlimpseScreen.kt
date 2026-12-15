@@ -2,6 +2,13 @@ package com.orbittouch.ui
 
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -15,6 +22,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
@@ -41,10 +49,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.orbittouch.actions.MenuEntry
@@ -80,58 +96,176 @@ class GlimpseCallbacks(
 @Composable
 fun GlimpseTab(state: SetupState, cb: GlimpseCallbacks) {
     val g = state.glimpse
+    val active = g.enabled && state.notificationAccessOn
     GlimpseMainCard(state, cb)
-    GlimpseAppsCard(g, cb)
-    SectionCard(
-        title = "Screen on time",
-        subtitle = "How long the lock screen stays lit before it switches off again. Unlocking keeps it on. " +
-            "0 = let the phone's own screen timeout decide.",
+    AnimatedVisibility(
+        visible = active,
+        enter = expandVertically() + fadeIn(),
+        exit = shrinkVertically() + fadeOut(),
     ) {
-        LabeledSlider(
-            label = "Stay on for",
-            valueText = if (g.screenOnSeconds == 0) "Phone default" else "${g.screenOnSeconds} s",
-            value = g.screenOnSeconds.toFloat(),
-            range = GlimpseSettings.SCREEN_ON_S_RANGE.first.toFloat()..
-                GlimpseSettings.SCREEN_ON_S_RANGE.last.toFloat(),
-            steps = GlimpseSettings.SCREEN_ON_S_RANGE.last - GlimpseSettings.SCREEN_ON_S_RANGE.first - 1,
-            onChange = { cb.setScreenOnSeconds(it.roundToInt()) },
-        )
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            GlimpseAppsCard(g, cb)
+            SectionCard(
+                title = "Screen on time",
+                subtitle = "0 lets the phone's own timeout decide.",
+            ) {
+                LabeledSlider(
+                    label = "Stay on for",
+                    valueText = if (g.screenOnSeconds == 0) "Phone default" else "${g.screenOnSeconds} s",
+                    value = g.screenOnSeconds.toFloat(),
+                    range = GlimpseSettings.SCREEN_ON_S_RANGE.first.toFloat()..
+                        GlimpseSettings.SCREEN_ON_S_RANGE.last.toFloat(),
+                    steps = GlimpseSettings.SCREEN_ON_S_RANGE.last - GlimpseSettings.SCREEN_ON_S_RANGE.first - 1,
+                    onChange = { cb.setScreenOnSeconds(it.roundToInt()) },
+                )
+            }
+            GlimpsePreviewCard(g, cb)
+            SectionCard(
+                title = "Pocket mode",
+                subtitle = "Stays dark in a pocket, bag, or face down.",
+            ) {
+                SwitchRow(
+                    title = "Pocket mode",
+                    hint = if (g.pocketMode) "Don't wake when the sensor is covered" else "Off",
+                    checked = g.pocketMode,
+                    onChange = cb.setPocketMode,
+                )
+            }
+            GlimpseQuietCard(g, cb)
+        }
     }
-    GlimpsePreviewCard(g, cb)
-    SectionCard(
-        title = "Pocket mode",
-        subtitle = "Checks the proximity sensor first, so the screen doesn't light up in a pocket, a bag or face down.",
-    ) {
-        SwitchRow(
-            title = "Pocket mode",
-            hint = if (g.pocketMode) "Don't wake when the sensor is covered" else "Off",
-            checked = g.pocketMode,
-            onChange = cb.setPocketMode,
-        )
-    }
-    GlimpseQuietCard(g, cb)
 }
 
 @Composable
 private fun GlimpsePreviewCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
     SectionCard(
         title = "Preview card",
-        subtitle = "Shows the notification on a card at the top of the lock screen. Tap it to open " +
-            "(unlock first), swipe it sideways or up to dismiss.",
+        subtitle = "Compact notification pill at the top of the lock screen.",
     ) {
         SwitchRow(
             title = "Show preview card",
-            hint = if (g.previewCard) "App, title and message" else "Off",
+            hint = if (g.previewCard) "Tap to open, swipe to dismiss" else "Off",
             checked = g.previewCard,
             onChange = cb.setPreviewCard,
         )
-        if (g.previewCard) {
-            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            SwitchRow(
-                title = "Hide message text",
-                hint = "Only show which app it's from, for privacy",
-                checked = g.previewHideText,
-                onChange = cb.setPreviewHideText,
+        AnimatedVisibility(
+            visible = g.previewCard,
+            enter = expandVertically() + fadeIn(),
+            exit = shrinkVertically() + fadeOut(),
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                GlimpsePillMockup(hideText = g.previewHideText)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                SwitchRow(
+                    title = "Hide message text",
+                    hint = "Only show which app it's from",
+                    checked = g.previewHideText,
+                    onChange = cb.setPreviewHideText,
+                )
+            }
+        }
+    }
+}
+
+/** Interactive miniature preview of [com.orbittouch.overlay.GlimpseCard]'s lock-screen pill. */
+@Composable
+private fun GlimpsePillMockup(hideText: Boolean) {
+    var expanded by remember { mutableStateOf(false) }
+    val chevronAngle by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        label = "pillPreviewChevron",
+    )
+    val stageGradient = Brush.linearGradient(
+        colors = listOf(Color(0xFF131A29), Color(0xFF0E1320), Color(0xFF182238)),
+    )
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(18.dp),
+        color = Color(0xFF121724),
+        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(stageGradient)
+                .padding(horizontal = 14.dp, vertical = 14.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Surface(
+                onClick = { expanded = !expanded },
+                shape = RoundedCornerShape(if (expanded) 22.dp else 28.dp),
+                color = Color(0xF234343A),
+                shadowElevation = 4.dp,
+                modifier = Modifier
+                    .widthIn(max = 280.dp)
+                    .animateContentSize(),
+            ) {
+                Row(
+                    modifier = Modifier.padding(
+                        start = 8.dp,
+                        top = if (expanded) 10.dp else 7.dp,
+                        end = 10.dp,
+                        bottom = if (expanded) 12.dp else 7.dp,
+                    ),
+                    verticalAlignment = if (expanded) Alignment.Top else Alignment.CenterVertically,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(Color(0xFF3B82F6)),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        UiIcon(UiGlyphs.BELL, tint = Color.White, modifier = Modifier.size(16.dp))
+                    }
+                    Text(
+                        text = buildAnnotatedString {
+                            if (hideText) {
+                                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Messages") }
+                                append(if (expanded) "\n" else "  ")
+                                append("New notification")
+                                if (expanded) {
+                                    append("\n")
+                                    withStyle(SpanStyle(color = Color.White.copy(alpha = 0.63f))) {
+                                        append("17:45")
+                                    }
+                                }
+                            } else {
+                                withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { append("Alex") }
+                                append(if (expanded) "\n" else "  ")
+                                append("Are you free for coffee later?")
+                                if (expanded) {
+                                    append("\n")
+                                    withStyle(SpanStyle(color = Color.White.copy(alpha = 0.63f))) {
+                                        append("Messages · 17:45")
+                                    }
+                                }
+                            }
+                        },
+                        color = Color.White,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp,
+                        maxLines = if (expanded) 4 else 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier
+                            .weight(1f, fill = false)
+                            .padding(start = 10.dp),
+                    )
+                    UiIcon(
+                        UiGlyphs.CHEVRON_DOWN,
+                        tint = Color.White.copy(alpha = 0.78f),
+                        modifier = Modifier
+                            .padding(start = 4.dp)
+                            .size(22.dp)
+                            .rotate(chevronAngle),
+                    )
+                }
+            }
+            Text(
+                if (expanded) "Tap pill to collapse" else "Tap pill to preview expanded",
+                style = MaterialTheme.typography.labelSmall,
+                color = Color(0xFF93A1BD),
             )
         }
     }
@@ -142,12 +276,13 @@ private fun GlimpseMainCard(state: SetupState, cb: GlimpseCallbacks) {
     val g = state.glimpse
     SectionCard(
         title = "Glimpse",
-        subtitle = "Lights up the lock screen when a notification arrives, so you can see it without touching the phone.",
+        subtitle = "Lights up the lock screen for new notifications.",
     ) {
         SwitchRow(
             title = "Wake screen for notifications",
             hint = when {
                 !state.notificationAccessOn -> "Needs notification access first"
+                !g.enabled -> "Off"
                 g.allApps -> "Every app can wake the screen"
                 g.apps.isEmpty() -> "Choose at least one app below"
                 else -> "${g.apps.size} app${if (g.apps.size == 1) "" else "s"} can wake the screen"
@@ -159,9 +294,7 @@ private fun GlimpseMainCard(state: SetupState, cb: GlimpseCallbacks) {
         if (!state.notificationAccessOn) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text(
-                "Turn on \"Orbit Touch Glimpse\" on the Notification access page. Orbit Touch only " +
-                    "uses a notification to decide whether to wake the screen and to show it on the " +
-                    "preview card; nothing is saved or sent anywhere.",
+                "Turn on \"Orbit Touch Glimpse\" in Notification access. Nothing is saved or sent anywhere.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -169,7 +302,7 @@ private fun GlimpseMainCard(state: SetupState, cb: GlimpseCallbacks) {
         }
         if (!state.accessibilityOn) {
             Text(
-                "The Orbit Touch accessibility service is off. Glimpse needs it to show the preview card and switch the screen off again.",
+                "Accessibility service is off — needed for the preview card and auto screen-off.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -188,7 +321,7 @@ private fun GlimpseAppsCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
 
     SectionCard(
         title = "Apps",
-        subtitle = "Only these apps wake the screen. Silent notifications, ongoing ones (music, downloads) and updates never do.",
+        subtitle = "Only these apps wake the screen.",
     ) {
         if (g.allApps) {
             val activeColor = OrbitStatusColors.active()
