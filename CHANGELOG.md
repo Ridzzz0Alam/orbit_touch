@@ -15,6 +15,19 @@ reported "1.0".
 
 ---
 
+## 0.7.5 — 2026-12-15 (versionCode 25)
+- New: **Preview card** in Glimpse. When a notification lights up the screen, a card at the top
+  of the lock screen shows the app, the title and the message. Tap it to open the notification
+  (the phone asks you to unlock first), or swipe it sideways or up to dismiss it. It disappears
+  when the screen goes off, when you unlock, or when the notification is cleared elsewhere.
+  - "Hide message text" shows only which app it's from.
+- New: **Pocket mode** in Glimpse (on at first). The proximity sensor is checked first, so the
+  screen stays dark in a pocket, a bag or face down. The sensor is only switched on for a moment
+  when a notification arrives.
+- The card also appears when the phone is locked and the screen is already on (for example, when
+  another app lit it for the same notification).
+- New README with screenshots.
+
 ## 0.7.4 — 2026-12-15 (versionCode 24)
 - Fixed: switching "All apps" off in Glimpse's app list now unticks every app, instead of leaving
   them all ticked. Unticking a single app still keeps all the others ticked.

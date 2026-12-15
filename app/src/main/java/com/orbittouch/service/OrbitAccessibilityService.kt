@@ -1,13 +1,17 @@
 package com.orbittouch.service
 
 import android.accessibilityservice.AccessibilityService
+import android.app.ActivityOptions
 import android.app.KeyguardManager
+import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.SharedPreferences
 import android.content.res.Configuration
+import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.util.Log
@@ -18,6 +22,8 @@ import com.orbittouch.actions.ActionRunner
 import com.orbittouch.actions.MenuEntry
 import com.orbittouch.actions.OrbAction
 import com.orbittouch.overlay.FloatingOrb
+import com.orbittouch.overlay.GlimpseCard
+import com.orbittouch.overlay.GlimpsePreview
 import com.orbittouch.overlay.MenuPanel
 import com.orbittouch.overlay.OrbTouchConfig
 import com.orbittouch.overlay.VolumeButtons
@@ -32,6 +38,7 @@ class OrbitAccessibilityService : AccessibilityService() {
     private var menu: MenuPanel? = null
     private var runner: ActionRunner? = null
     private var volumeButtons: VolumeButtons? = null
+    private var glimpseCard: GlimpseCard? = null
     private lateinit var config: OrbConfig
 
     // The orb is hidden if any reason applies.
@@ -65,13 +72,17 @@ class OrbitAccessibilityService : AccessibilityService() {
         override fun onReceive(context: Context, intent: Intent) {
             when (intent.action) {
                 Intent.ACTION_SCREEN_OFF -> {
+                    glimpseCard?.hide(animate = false)
                     menu?.dismiss()
                     setLockScreenHidden(true)
                 }
                 // Screen on without a keyguard (e.g. no lock set, or still within the lock timeout).
                 Intent.ACTION_SCREEN_ON -> setLockScreenHidden(isKeyguardLocked())
                 // The user dismissed the lock screen.
-                Intent.ACTION_USER_PRESENT -> setLockScreenHidden(false)
+                Intent.ACTION_USER_PRESENT -> {
+                    glimpseCard?.hide()
+                    setLockScreenHidden(false)
+                }
             }
         }
     }
@@ -82,6 +93,12 @@ class OrbitAccessibilityService : AccessibilityService() {
         config = OrbSettings.load(this)
         runner = ActionRunner(this).also { it.start() }
         current = WeakReference(this)
+        glimpseCard = GlimpseCard(
+            this,
+            getSystemService(WindowManager::class.java),
+            onOpen = ::openGlimpse,
+            onDismiss = { Log.d(TAG, "Glimpse card dismissed") },
+        )
 
         // The service's own WindowManager carries the token needed for accessibility overlays.
         val wm = getSystemService(WindowManager::class.java)
@@ -241,6 +258,32 @@ class OrbitAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Tapped the Glimpse card: open the notification. On the lock screen Android asks to unlock first. */
+    private fun openGlimpse(preview: GlimpsePreview) {
+        glimpseCard?.hide()
+        GlimpseListenerService.onCardOpened(preview)
+        val intent = preview.contentIntent ?: return
+        try {
+            // The card is our visible window, so the system lets this start the app.
+            val options = if (Build.VERSION.SDK_INT >= 36) {
+                ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_IF_VISIBLE,
+                ).toBundle()
+            } else if (Build.VERSION.SDK_INT >= 34) {
+                @Suppress("DEPRECATION")
+                ActivityOptions.makeBasic().setPendingIntentBackgroundActivityStartMode(
+                    ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+                ).toBundle()
+            } else {
+                null
+            }
+            intent.send(this, 0, null, null, null, null, options)
+            Log.i(TAG, "Glimpse: opened notification from ${preview.packageName}")
+        } catch (e: PendingIntent.CanceledException) {
+            Log.w(TAG, "Glimpse: the notification can no longer be opened", e)
+        }
+    }
+
     private fun perform(entry: MenuEntry) {
         if (runner?.run(entry) == false) Log.w(TAG, "System refused ${entry.token}")
     }
@@ -284,6 +327,8 @@ class OrbitAccessibilityService : AccessibilityService() {
             receiverRegistered = false
             OrbSettings.unregisterListener(this, settingsListener)
         }
+        glimpseCard?.hide(animate = false)
+        glimpseCard = null
         runner?.stop()
         runner = null
         menu?.dismiss()
@@ -304,5 +349,16 @@ class OrbitAccessibilityService : AccessibilityService() {
         /** Locks the phone and turns the screen off. False if the service isn't running. */
         fun lockScreenNow(): Boolean =
             current?.get()?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) ?: false
+
+        /** Shows (or updates) the Glimpse card. False if the service isn't running. Main thread. */
+        fun showGlimpseCard(preview: GlimpsePreview, icon: Drawable?): Boolean {
+            val card = current?.get()?.glimpseCard ?: return false
+            card.show(preview, icon)
+            return card.isShowing
+        }
+
+        fun hideGlimpseCard() {
+            current?.get()?.glimpseCard?.hide()
+        }
     }
 }

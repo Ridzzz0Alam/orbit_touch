@@ -4,7 +4,7 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.7.4 (versionCode 24)**, on the OnePlus 7 only (S23 Ultra still has 0.6.7).
+**Current version: 0.7.5 (versionCode 25)**, on the OnePlus 7 only (S23 Ultra still has 0.6.7).
 
 ## 2026-12-15
 
@@ -24,8 +24,14 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
   Confirmed, pushed.
 - 0.7.3: ticking every app again switches "All apps" back on.
 - 0.7.4: switching "All apps" off by hand unticks every app. 0.7.3 + 0.7.4 confirmed, pushed.
-- Glimpse step 2 (not started): pocket mode (proximity sensor, OnePlus 7 sensor known to
-  misreport) and an on-screen preview card with "hide content while locked".
+- 0.7.5 = Glimpse step 2: preview card on the lock screen (`overlay/GlimpseCard.kt`, an
+  accessibility overlay; tap opens the notification's contentIntent, swipe dismisses, "Hide
+  message text") and pocket mode (one proximity reading per notification, wake-up sensor; no
+  answer within 700 ms = wake anyway). Checked over adb: wake, card and switch-off work; the
+  OnePlus 7's proximity reads 5.0 cm (= far, max range 5.0) when uncovered. Covered not yet
+  tested. Note: the real Glimpse app is also installed on the OnePlus 7 and sometimes lights the
+  screen first; the card is then still shown. New README with screenshots in `docs/screenshots/`.
+  Confirmed by the owner on the OnePlus 7 (loves the card), pushed.
 
 ## Where we stopped (2026-12-13)
 
@@ -53,7 +59,7 @@ still open (see "Not tested yet" and "Still unchecked" below).
 |---|---|---|
 | 1+2 | Floating orb + menu panel | ✅ Done and pushed |
 | 3 | Gestures & actions | ✅ Tested on the OnePlus 7 (2026-12-13); pinch / multi-finger gestures not done |
-| Glimpse | Wake screen for notifications | 🟡 Step 1 built (0.6.9), awaiting test; step 2 not started |
+| Glimpse | Wake screen for notifications | ✅ Steps 1 and 2 done (0.7.5), tested on the OnePlus 7 |
 | 4 | Staying alive | ⬜ Not started (after Glimpse) |
 | 5 | Settings | 🟡 Built parts tested on the OnePlus 7 (2026-12-13); "hide orb in chosen apps" not done |
 | extra | Floating volume buttons, radial menu, redesigned app | ✅ Tested on both phones (2026-12-13) |

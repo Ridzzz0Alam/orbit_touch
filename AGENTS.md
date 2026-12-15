@@ -50,7 +50,7 @@ Personal use only — never published to the Play Store.
 
 ## Code layout and rules
 
-- `service/` lifecycle (accessibility service, Quick Settings tile) · `overlay/` views ·
+- `service/` lifecycle (accessibility service, Glimpse notification listener, Quick Settings tile) · `overlay/` views ·
   `actions/` what actions do (`OrbAction`, `MenuEntry`, `ActionRunner`) · `util/` setup checks and
   settings storage · `ui/` Compose screens for `MainActivity`.
 - All overlay windows use `TYPE_ACCESSIBILITY_OVERLAY` and are created from the service context.
@@ -101,9 +101,9 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
   menu open/close animation: the 0.6.5/0.6.6 rework (delayed start, persistent window) was reverted.
 - **Glimpse phase** (owner's choice: before Phase 4, 2026-12-15) — like the "Glimpse Notifications"
   app. Step 1 built in 0.6.9/0.7.0, awaiting on-phone testing: wake the screen for notifications from
-  chosen apps or all apps, screen-on time 0-10 s (0 = phone's own timeout), quiet hours, follow Do Not Disturb (Glimpse tab). Step 2 not done:
-  pocket mode (proximity sensor; the OnePlus 7's sensor is known to misreport) and an on-screen
-  preview card (with a "hide content while locked" option).
+  chosen apps or all apps, screen-on time 0-10 s (0 = phone's own timeout), quiet hours, follow Do Not Disturb (Glimpse tab). Step 1 done
+  (0.7.4). Step 2 done in 0.7.5 (tested on the OnePlus 7): pocket mode (one proximity reading per
+  notification) and the lock-screen preview card (`overlay/GlimpseCard.kt`, "Hide message text").
 - **Phase 4 — Staying alive:** watchdog notification if the accessibility service gets disabled;
   `POST_NOTIFICATIONS`; boot check; guide screen for Samsung "Never sleeping apps" and OnePlus battery settings.
 - **Phase 5 — Settings:** built so far: menu editor (1-12 items, add/replace/remove/swap), orb size,

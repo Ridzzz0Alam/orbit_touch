@@ -7,6 +7,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
@@ -15,7 +19,10 @@ import android.service.notification.StatusBarNotification
 import android.util.Log
 import androidx.core.content.ContextCompat
 import com.orbittouch.WakeActivity
+import com.orbittouch.overlay.GlimpsePreview
+import com.orbittouch.util.GlimpseConfig
 import com.orbittouch.util.GlimpseSettings
+import java.lang.ref.WeakReference
 
 /**
  * Glimpse: when a notification from a chosen app arrives while the screen is off, light up the
@@ -30,6 +37,8 @@ class GlimpseListenerService : NotificationListenerService() {
     private val seenKeys = LinkedHashSet<String>()
 
     private var offPending = false
+    /** The screen is on because Glimpse turned it on (not because the user is using the phone). */
+    private var litByGlimpse = false
 
     private val screenOff = Runnable {
         offPending = false
@@ -47,12 +56,15 @@ class GlimpseListenerService : NotificationListenerService() {
         override fun onReceive(context: Context, intent: Intent) {
             handler.removeCallbacks(screenOff)
             offPending = false
+            litByGlimpse = false
+            cardKey = null
         }
     }
     private var receiverRegistered = false
 
     override fun onListenerConnected() {
         super.onListenerConnected()
+        current = WeakReference(this)
         if (!receiverRegistered) {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
@@ -77,6 +89,10 @@ class GlimpseListenerService : NotificationListenerService() {
     }
 
     private fun cleanup() {
+        if (current?.get() === this) current = null
+        pocketCheck?.let { getSystemService(SensorManager::class.java).unregisterListener(it) }
+        pocketCheck = null
+        pendingPocket = null
         handler.removeCallbacksAndMessages(null)
         offPending = false
         if (receiverRegistered) {
@@ -87,6 +103,11 @@ class GlimpseListenerService : NotificationListenerService() {
 
     override fun onNotificationRemoved(sbn: StatusBarNotification) {
         seenKeys.remove(sbn.key)
+        // Read or dismissed elsewhere (e.g. on another device): take the card away too.
+        if (sbn.key == cardKey) {
+            cardKey = null
+            OrbitAccessibilityService.hideGlimpseCard()
+        }
     }
 
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap?) {
@@ -107,7 +128,14 @@ class GlimpseListenerService : NotificationListenerService() {
 
         if (reason == null && getSystemService(PowerManager::class.java).isInteractive) {
             // Already lit by an earlier Glimpse: keep it on a little longer for the new one.
-            if (offPending && config.screenOnSeconds > 0) armScreenOff(config.screenOnSeconds)
+            if (litByGlimpse) {
+                if (offPending && config.screenOnSeconds > 0) armScreenOff(config.screenOnSeconds)
+                showCard(sbn, config)
+            } else if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+                // On the lock screen anyway (or another app lit it for this same notification):
+                // still show the card.
+                showCard(sbn, config)
+            }
             Log.d(TAG, "Glimpse: screen already on for ${sbn.packageName}")
             return
         }
@@ -115,7 +143,101 @@ class GlimpseListenerService : NotificationListenerService() {
             Log.d(TAG, "Glimpse: not waking for ${sbn.packageName} ($reason)")
             return
         }
-        wake(sbn.packageName, config.screenOnSeconds)
+        if (config.pocketMode) {
+            // Several notifications during one check: the newest one wins.
+            pendingPocket = sbn
+            if (pocketCheck == null) startPocketCheck()
+        } else {
+            wakeFor(sbn, config)
+        }
+    }
+
+    private fun wakeFor(sbn: StatusBarNotification, config: GlimpseConfig) {
+        if (wake(sbn.packageName, config.screenOnSeconds)) showCard(sbn, config)
+    }
+
+    // ---- Pocket mode ----
+
+    private var pendingPocket: StatusBarNotification? = null
+    private var pocketCheck: SensorEventListener? = null
+    private val pocketTimeout = Runnable { finishPocketCheck(covered = null) }
+
+    /**
+     * Reads the proximity sensor once (it's off the rest of the time). Covered = in a pocket, a bag
+     * or face down: don't wake. No answer within a moment: wake anyway, better than missing it.
+     */
+    private fun startPocketCheck() {
+        val sm = getSystemService(SensorManager::class.java)
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_PROXIMITY, true)
+            ?: sm.getDefaultSensor(Sensor.TYPE_PROXIMITY)
+        if (sensor == null) {
+            Log.d(TAG, "Glimpse: no proximity sensor, pocket mode skipped")
+            finishPocketCheck(covered = null)
+            return
+        }
+        val nearBelow = sensor.maximumRange.coerceAtMost(NEAR_CM)
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                val cm = event.values.firstOrNull() ?: return
+                Log.d(TAG, "Glimpse: proximity ${cm}cm (max ${sensor.maximumRange}, wake-up ${sensor.isWakeUpSensor})")
+                finishPocketCheck(covered = cm < nearBelow)
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        pocketCheck = listener
+        if (!sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_FASTEST, handler)) {
+            pocketCheck = null
+            finishPocketCheck(covered = null)
+            return
+        }
+        handler.postDelayed(pocketTimeout, POCKET_TIMEOUT_MS)
+    }
+
+    private fun finishPocketCheck(covered: Boolean?) {
+        handler.removeCallbacks(pocketTimeout)
+        pocketCheck?.let { getSystemService(SensorManager::class.java).unregisterListener(it) }
+        pocketCheck = null
+        val sbn = pendingPocket ?: return
+        pendingPocket = null
+        when (covered) {
+            true -> Log.i(TAG, "Glimpse: sensor covered (pocket), not waking for ${sbn.packageName}")
+            null -> {
+                Log.d(TAG, "Glimpse: no proximity reading in time, waking anyway")
+                wakeFor(sbn, GlimpseSettings.load(this))
+            }
+            false -> wakeFor(sbn, GlimpseSettings.load(this))
+        }
+    }
+
+    // ---- Preview card ----
+
+    private var cardKey: String? = null
+
+    private fun showCard(sbn: StatusBarNotification, config: GlimpseConfig) {
+        if (!config.previewCard) return
+        val n = sbn.notification
+        val pm = packageManager
+        val label = runCatching {
+            pm.getApplicationLabel(pm.getApplicationInfo(sbn.packageName, 0)).toString()
+        }.getOrDefault(sbn.packageName)
+        val extras = n.extras
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()
+        val text = (extras.getCharSequence(Notification.EXTRA_BIG_TEXT)
+            ?: extras.getCharSequence(Notification.EXTRA_TEXT))?.toString()
+        // The notification is only shown on the card; nothing is saved or sent anywhere.
+        val preview = GlimpsePreview(
+            key = sbn.key,
+            packageName = sbn.packageName,
+            appLabel = label,
+            title = if (config.previewHideText) null else title,
+            text = if (config.previewHideText) "New notification" else text,
+            postTime = sbn.postTime,
+            contentIntent = n.contentIntent,
+            autoCancel = n.flags and Notification.FLAG_AUTO_CANCEL != 0,
+        )
+        val icon = runCatching { pm.getApplicationIcon(sbn.packageName) }.getOrNull()
+        if (OrbitAccessibilityService.showGlimpseCard(preview, icon)) cardKey = sbn.key
     }
 
     /** Silent notifications and (if wanted) ones that Do Not Disturb holds back don't wake. */
@@ -130,7 +252,8 @@ class GlimpseListenerService : NotificationListenerService() {
         }
     }
 
-    private fun wake(pkg: String, seconds: Int) {
+    /** True if the screen-on screen could be started. */
+    private fun wake(pkg: String, seconds: Int): Boolean {
         try {
             startActivity(
                 Intent(this, WakeActivity::class.java).addFlags(
@@ -140,14 +263,16 @@ class GlimpseListenerService : NotificationListenerService() {
             )
         } catch (e: RuntimeException) {
             Log.w(TAG, "Glimpse: could not wake the screen", e)
-            return
+            return false
         }
+        litByGlimpse = true
         if (seconds > 0) {
             armScreenOff(seconds)
             Log.i(TAG, "Glimpse: woke screen for $pkg, off again in $seconds s")
         } else {
             Log.i(TAG, "Glimpse: woke screen for $pkg, the phone's own timeout switches it off")
         }
+        return true
     }
 
     private fun armScreenOff(seconds: Int) {
@@ -156,7 +281,23 @@ class GlimpseListenerService : NotificationListenerService() {
         offPending = true
     }
 
+    /** The card was tapped: let the user unlock in peace, and clear the notification if it asks for that. */
+    private fun cardOpened(preview: GlimpsePreview) {
+        handler.removeCallbacks(screenOff)
+        offPending = false
+        cardKey = null
+        if (preview.autoCancel) runCatching { cancelNotification(preview.key) }
+    }
+
     companion object {
         private const val TAG = "OrbitTouch"
+        private const val NEAR_CM = 5f
+        private const val POCKET_TIMEOUT_MS = 700L
+
+        @Volatile private var current: WeakReference<GlimpseListenerService>? = null
+
+        fun onCardOpened(preview: GlimpsePreview) {
+            current?.get()?.cardOpened(preview)
+        }
     }
 }

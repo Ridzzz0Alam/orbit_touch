@@ -1299,6 +1299,9 @@ private fun previewState(accessibilityOn: Boolean = true) = SetupState(
         quietStartMin = 22 * 60,
         quietEndMin = 7 * 60,
         followDnd = true,
+        pocketMode = true,
+        previewCard = true,
+        previewHideText = false,
     ),
 )
 
@@ -1319,7 +1322,7 @@ private val NoOpCallbacks = SettingsCallbacks(
     resetMenu = {},
     recordGesture = {},
     deleteGesture = {},
-    glimpse = GlimpseCallbacks({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}),
+    glimpse = GlimpseCallbacks({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
 )
 
 @Preview(name = "Settings Dark", showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

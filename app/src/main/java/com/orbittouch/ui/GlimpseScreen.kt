@@ -68,6 +68,9 @@ class GlimpseCallbacks(
     val setQuietStart: (Int) -> Unit,
     val setQuietEnd: (Int) -> Unit,
     val setFollowDnd: (Boolean) -> Unit,
+    val setPocketMode: (Boolean) -> Unit,
+    val setPreviewCard: (Boolean) -> Unit,
+    val setPreviewHideText: (Boolean) -> Unit,
 )
 
 @Composable
@@ -90,7 +93,44 @@ fun GlimpseTab(state: SetupState, cb: GlimpseCallbacks) {
             onChange = { cb.setScreenOnSeconds(it.roundToInt()) },
         )
     }
+    GlimpsePreviewCard(g, cb)
+    SectionCard(
+        title = "Pocket mode",
+        subtitle = "Checks the proximity sensor first, so the screen doesn't light up in a pocket, a bag or face down.",
+    ) {
+        SwitchRow(
+            title = "Pocket mode",
+            hint = if (g.pocketMode) "Don't wake when the sensor is covered" else "Off",
+            checked = g.pocketMode,
+            onChange = cb.setPocketMode,
+        )
+    }
     GlimpseQuietCard(g, cb)
+}
+
+@Composable
+private fun GlimpsePreviewCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
+    SectionCard(
+        title = "Preview card",
+        subtitle = "Shows the notification on a card at the top of the lock screen. Tap it to open " +
+            "(unlock first), swipe it sideways or up to dismiss.",
+    ) {
+        SwitchRow(
+            title = "Show preview card",
+            hint = if (g.previewCard) "App, title and message" else "Off",
+            checked = g.previewCard,
+            onChange = cb.setPreviewCard,
+        )
+        if (g.previewCard) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            SwitchRow(
+                title = "Hide message text",
+                hint = "Only show which app it's from, for privacy",
+                checked = g.previewHideText,
+                onChange = cb.setPreviewHideText,
+            )
+        }
+    }
 }
 
 @Composable
@@ -116,7 +156,8 @@ private fun GlimpseMainCard(state: SetupState, cb: GlimpseCallbacks) {
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text(
                 "Turn on \"Orbit Touch Glimpse\" on the Notification access page. Orbit Touch only " +
-                    "checks which app a notification is from; it doesn't read or keep the message.",
+                    "uses a notification to decide whether to wake the screen and to show it on the " +
+                    "preview card; nothing is saved or sent anywhere.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

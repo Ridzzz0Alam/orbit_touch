@@ -78,6 +78,9 @@ class MainActivity : ComponentActivity() {
                 setQuietStart = { save { GlimpseSettings.setQuietStart(this, it) } },
                 setQuietEnd = { save { GlimpseSettings.setQuietEnd(this, it) } },
                 setFollowDnd = { save { GlimpseSettings.setFollowDnd(this, it) } },
+                setPocketMode = { save { GlimpseSettings.setPocketMode(this, it) } },
+                setPreviewCard = { save { GlimpseSettings.setPreviewCard(this, it) } },
+                setPreviewHideText = { save { GlimpseSettings.setPreviewHideText(this, it) } },
             ),
         )
 
