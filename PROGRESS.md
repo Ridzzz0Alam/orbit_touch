@@ -6,7 +6,25 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
 
 **Current version: 0.6.8 (versionCode 32)**, released 2026-12-15 at the end of the day, on both phones. New changes go under "Next version" in CHANGELOG.md until the owner says that's all for the day.
 
-## 2026-12-15
+## 2026-12-15 — released as 0.6.8
+
+**End of day summary.** Everything from today shipped as one version, **0.6.8 (versionCode 32)**,
+pushed (`b0df1c1`) and installed on both phones. Done today:
+- Quick Settings tile hides the orb and the volume bar together; in the app each has its own switch.
+- **Glimpse phase:** wake the lock screen for chosen / all apps, screen-on time 0-10 s, quiet hours,
+  Do Not Disturb, pocket mode, Samsung-style notification pill with expand (≥ 8 s) and swipe.
+- **Phase 4 (staying alive):** watchdog warning notification, boot / update check, Notifications
+  setup step. The owner removed my "Keep Orbit Touch running" card and keeps the UI their own way
+  (see memory: don't touch the UI unless asked).
+- **Phase 5 finished:** "Hide in apps" (orb, and optionally the volume bar).
+- Owner's own work: What's new screen (changelog bundled as an asset), Glimpse pill live preview,
+  confirmations before reset / delete, many fixes.
+- README rewritten with new screenshots and Excalidraw-style diagrams (`docs/diagrams`, editable
+  `.excalidraw` files next to the PNGs).
+- New version rule: the version only changes when the owner says "that's all for today".
+
+The notes below use the per-change version numbers that were used during the day
+(0.6.8 … 0.8.1); those builds were all folded into the released 0.6.8.
 
 - 0.6.8: turning the orb off (tile or "Show orb") also hides the volume buttons. Confirmed, pushed.
 - The owner chose a **Glimpse phase before Phase 4** (like the "Glimpse Notifications" app) and
@@ -66,8 +84,9 @@ Done on 2026-12-13 after 0.5.0 (all confirmed on both phones, see `CHANGELOG.md`
 - Turned down: auto-tapping Quick Settings tiles (would need reading the screen).
 - Known: after a reinstall the S23 can leave the accessibility service stuck "binding" (no orb);
   turning Orbit Touch off and on in Accessibility settings fixes it.
-Next up (when the owner says so): **Phase 4 — Staying alive**. Before that, a few small checks are
-still open (see "Not tested yet" and "Still unchecked" below).
+Next up (when the owner says so): Phases 1–5 are done. The only open item before **1.0.0** is
+Phase 3's multi-finger gestures (pinch): build them, or agree to drop them. Next version number:
+0.6.9, only when the owner says the day's work is done.
 
 ## Where things stand
 
