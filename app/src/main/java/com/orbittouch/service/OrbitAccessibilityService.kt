@@ -101,6 +101,7 @@ class OrbitAccessibilityService : AccessibilityService() {
                 GlimpseListenerService.onCardDismissed()
                 Log.d(TAG, "Glimpse card dismissed")
             },
+            onExpandChanged = { expanded -> GlimpseListenerService.onCardInteracted(expanded) },
         )
 
         // The service's own WindowManager carries the token needed for accessibility overlays.

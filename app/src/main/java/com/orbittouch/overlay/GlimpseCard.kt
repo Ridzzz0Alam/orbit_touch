@@ -8,11 +8,16 @@ import android.graphics.PixelFormat
 import android.graphics.Typeface
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.TextUtils
+import android.text.style.ForegroundColorSpan
+import android.text.style.StyleSpan
 import android.text.format.DateFormat
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.WindowManager
 import android.view.animation.DecelerateInterpolator
 import android.widget.ImageView
@@ -46,57 +51,54 @@ class GlimpseCard(
     private val wm: WindowManager,
     private val onOpen: (GlimpsePreview) -> Unit,
     private val onDismiss: () -> Unit,
+    private val onExpandChanged: (Boolean) -> Unit = {},
 ) {
     private val density = context.resources.displayMetrics.density
     private fun dp(value: Int): Int = (value * density).roundToInt()
+    private fun screenWidth(): Int = context.resources.displayMetrics.widthPixels
 
     private var current: GlimpsePreview? = null
     private var attached = false
+    private var expanded = false
 
+    // Samsung-style compact pop-up: a pill with a round app icon, the sender in bold and the
+    // message on one line, and a chevron that expands it to show the whole message.
     private val icon = ImageView(context).apply {
-        layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+        layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+        scaleType = ImageView.ScaleType.CENTER_CROP
+        outlineProvider = ViewOutlineProvider.BACKGROUND
+        background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(Color.WHITE) }
+        clipToOutline = true
     }
-    private val appName = TextView(context).apply {
-        setTextColor(Color.argb(170, 255, 255, 255))
-        textSize = 12f
-        maxLines = 1
-        ellipsize = TextUtils.TruncateAt.END
-    }
-    private val title = TextView(context).apply {
+    private val line = TextView(context).apply {
         setTextColor(Color.WHITE)
-        textSize = 15f
-        typeface = Typeface.DEFAULT_BOLD
+        textSize = 14f
         maxLines = 1
         ellipsize = TextUtils.TruncateAt.END
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT,
+        ).apply { marginStart = dp(10) }
     }
-    private val body = TextView(context).apply {
-        setTextColor(Color.argb(220, 255, 255, 255))
-        textSize = 14f
-        maxLines = 3
-        ellipsize = TextUtils.TruncateAt.END
+    private val chevron = ImageView(context).apply {
+        setImageDrawable(GlyphDrawable(CHEVRON_DOWN, Color.argb(200, 255, 255, 255)))
+        layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginStart = dp(4) }
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+    }
+    private val pill = GradientDrawable().apply {
+        cornerRadius = dp(28).toFloat()
+        setColor(Color.argb(242, 52, 52, 58))
     }
 
     private val root = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
-        setPadding(dp(16), dp(14), dp(16), dp(14))
-        background = GradientDrawable().apply {
-            cornerRadius = dp(24).toFloat()
-            setColor(Color.rgb(28, 28, 30)) // opaque, so the lock screen clock can't show through
-            setStroke(dp(1), Color.argb(40, 255, 255, 255))
-        }
-        elevation = dp(8).toFloat()
+        setPadding(dp(8), dp(7), dp(10), dp(7))
+        background = pill
+        elevation = dp(6).toFloat()
         addView(icon)
-        addView(
-            LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                setPadding(dp(14), 0, 0, 0)
-                addView(appName)
-                addView(title)
-                addView(body)
-            },
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
-        )
+        addView(line)
+        addView(chevron)
         setOnTouchListener(SwipeOrTap())
     }
 
@@ -111,7 +113,7 @@ class GlimpseCard(
     ).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         // Just below the status bar, above where most lock screens put the clock.
-        y = statusBarHeight() + dp(8)
+        y = statusBarHeight() + dp(4)
         horizontalMargin = 0f
         setTitle("OrbitTouchGlimpseCard")
     }
@@ -120,7 +122,14 @@ class GlimpseCard(
         setPadding(dp(14), 0, dp(14), 0)
         clipToPadding = false
         clipChildren = false
-        addView(root)
+        addView(
+            root,
+            android.widget.FrameLayout.LayoutParams(
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.CENTER_HORIZONTAL,
+            ),
+        )
     }
 
     val isShowing: Boolean get() = attached
@@ -134,15 +143,10 @@ class GlimpseCard(
     fun show(preview: GlimpsePreview, appIcon: Drawable?) {
         current = preview
         icon.setImageDrawable(appIcon)
-        appName.text = buildString {
-            append(preview.appLabel)
-            append(" · ")
-            append(DateFormat.getTimeFormat(context).format(Date(preview.postTime)))
-        }
-        title.text = preview.title.orEmpty()
-        title.visibility = if (preview.title.isNullOrBlank()) View.GONE else View.VISIBLE
-        body.text = preview.text.orEmpty()
-        body.visibility = if (preview.text.isNullOrBlank()) View.GONE else View.VISIBLE
+        // Recompute width dynamically so rotation or resolution changes stay accurate.
+        line.maxWidth = (screenWidth() * MAX_WIDTH_FRACTION).roundToInt() - dp(8 + 32 + 10 + 4 + 28 + 10)
+        expanded = false
+        render()
 
         root.animate().cancel()
         if (!attached) {
@@ -160,6 +164,36 @@ class GlimpseCard(
         // Clear any pending detach() from a previous hide() or swipe-dismiss animation.
         root.animate().withEndAction(null).alpha(1f).translationY(0f).translationX(0f)
             .setDuration(220).setInterpolator(DecelerateInterpolator()).start()
+    }
+
+    /** Collapsed: "Sender  message" on one line. Expanded: sender, then the whole message. */
+    private fun render() {
+        val p = current ?: return
+        val rawHead = p.title?.takeIf { it.isNotBlank() } ?: p.appLabel
+        val head = if (expanded) rawHead else rawHead.replace('\n', ' ')
+        val text = p.text?.takeIf { it.isNotBlank() }?.let {
+            if (expanded) it else it.replace('\n', ' ')
+        }
+        val sb = SpannableStringBuilder()
+        sb.append(head, StyleSpan(Typeface.BOLD), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        if (text != null) sb.append(if (expanded) "\n" else "  ").append(text)
+        if (expanded) {
+            val time = DateFormat.getTimeFormat(context).format(Date(p.postTime))
+            val footer = if (rawHead == p.appLabel) time else "${p.appLabel} · $time"
+            sb.append("\n")
+            sb.append(
+                footer,
+                ForegroundColorSpan(Color.argb(160, 255, 255, 255)),
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+        line.text = sb
+        line.maxLines = if (expanded) 8 else 1
+        line.setLineSpacing(if (expanded) dp(2).toFloat() else 0f, 1f)
+        chevron.rotation = if (expanded) 180f else 0f
+        root.gravity = if (expanded) Gravity.TOP else Gravity.CENTER_VERTICAL
+        pill.cornerRadius = dp(if (expanded) 22 else 28).toFloat()
+        root.setPadding(dp(8), dp(if (expanded) 10 else 7), dp(10), dp(if (expanded) 12 else 7))
     }
 
     fun hide(animate: Boolean = true) {
@@ -189,6 +223,8 @@ class GlimpseCard(
         private val slop = dp(10)
 
         override fun onTouch(v: View, e: MotionEvent): Boolean {
+            // Ignore touches once the card is already dismissing so we don't cancel detach().
+            if (current == null) return false
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = e.rawX; downY = e.rawY; moved = false
@@ -205,10 +241,19 @@ class GlimpseCard(
                 MotionEvent.ACTION_UP -> {
                     val dx = e.rawX - downX
                     val dy = e.rawY - downY
+                    val pad = dp(8)
+                    val hitChevron = e.x >= chevron.left - pad && e.x <= chevron.right + pad &&
+                        e.y >= chevron.top - pad && e.y <= chevron.bottom + pad
                     when {
+                        !moved && hitChevron -> {
+                            expanded = !expanded
+                            render()
+                            onExpandChanged(expanded)
+                        }
                         !moved -> current?.let(onOpen)
                         abs(dx) > v.width / 3f -> {
-                            root.animate().translationX(if (dx > 0) v.width.toFloat() else -v.width.toFloat())
+                            val off = screenWidth().toFloat()
+                            root.animate().translationX(if (dx > 0) off else -off)
                                 .alpha(0f).setDuration(150).withEndAction { detach() }.start()
                             current = null
                             onDismiss()
@@ -229,3 +274,6 @@ class GlimpseCard(
         }
     }
 }
+
+private const val MAX_WIDTH_FRACTION = 0.74f
+private const val CHEVRON_DOWN = "M7.41,8.59L12,13.17l4.59,-4.58L18,10l-6,6 -6,-6z"

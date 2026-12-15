@@ -4,7 +4,7 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.7.6 (versionCode 26)**, installed on both the OnePlus 7 and the S23 Ultra.
+**Current version: 0.7.8 (versionCode 28)**, installed on both the OnePlus 7 and the S23 Ultra.
 
 ## 2026-12-15
 
@@ -37,6 +37,10 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
   Reviewed, confirmed on both phones, pushed. Note: with "All apps" on, adb test notifications
   (com.android.shell) no longer wake the screen. The S23 skips the preview card (it has its own);
   turn "Show preview card" off there.
+- 0.7.7: preview card restyled like Samsung's pop-up (pill, round icon, sender in bold, one line,
+  ▾ expands), max ~74% of the screen wide. 0.7.8: the owner's follow-up fixes (expand keeps the
+  screen on at least 8 s, line breaks flattened, precise ▾ hit area, no touches while dismissing).
+  Pushed; installed on both phones.
 
 ## Where we stopped (2026-12-13)
 

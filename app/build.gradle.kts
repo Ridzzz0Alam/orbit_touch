@@ -15,8 +15,8 @@ android {
         applicationId = "com.orbittouch"
         minSdk = 31
         targetSdk = 37
-        versionCode = 26
-        versionName = "0.7.6"
+        versionCode = 28
+        versionName = "0.7.8"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }

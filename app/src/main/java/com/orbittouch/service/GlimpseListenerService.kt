@@ -338,12 +338,22 @@ class GlimpseListenerService : NotificationListenerService() {
         cardKey = null
     }
 
+    /** Expanding the card gives the user enough time to read; collapsing restores the normal timer. */
+    private fun cardInteracted(expanded: Boolean) {
+        if (!litByGlimpse || !offPending) return
+        val seconds = GlimpseSettings.load(this).screenOnSeconds
+        if (seconds > 0) {
+            armScreenOff(if (expanded) seconds.coerceAtLeast(EXPAND_MIN_SECONDS) else seconds)
+        }
+    }
+
     companion object {
         private const val TAG = "OrbitTouch"
         private const val MAX_SEEN_KEYS = 200
         private const val NEAR_CM = 5f
         private const val POCKET_TIMEOUT_MS = 700L
         private const val WAKE_DEBOUNCE_MS = 1_500L
+        private const val EXPAND_MIN_SECONDS = 8
 
         @Volatile private var current: WeakReference<GlimpseListenerService>? = null
 
@@ -353,6 +363,10 @@ class GlimpseListenerService : NotificationListenerService() {
 
         fun onCardDismissed() {
             current?.get()?.cardDismissed()
+        }
+
+        fun onCardInteracted(expanded: Boolean) {
+            current?.get()?.cardInteracted(expanded)
         }
     }
 }

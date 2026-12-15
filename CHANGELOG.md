@@ -15,6 +15,21 @@ reported "1.0".
 
 ---
 
+## 0.7.8 — 2026-12-15 (versionCode 28)
+- Changed: expanding the preview card with ▾ keeps the screen on for at least 8 seconds, so
+  there's time to read the whole message. Collapsing it goes back to your normal screen-on time.
+- Fixed: messages with line breaks stay on one line in the small card, and the expanded card no
+  longer shows the app name twice.
+- Fixed: the ▾ arrow only reacts to taps on the arrow itself, and touching a card that's already
+  sliding away no longer brings it back.
+
+## 0.7.7 — 2026-12-15 (versionCode 27)
+- Changed: the Glimpse preview card now looks like Samsung's pop-up notification: a compact pill
+  at the top with a round app icon, the sender in bold and the message on one line. It's about
+  three quarters of the screen wide and centred, and narrower for short messages.
+  - Tap the ▾ arrow to expand it and read the whole message, with the app name and time.
+  - Tap anywhere else to open the notification, or swipe it sideways or up to dismiss it, as before.
+
 ## 0.7.6 — 2026-12-15 (versionCode 26)
 - Fixed: replacing or swapping app shortcuts in the menu editor now updates the app icon right away
   instead of keeping the previous app's icon, and icons no longer flash a Home icon while loading.
