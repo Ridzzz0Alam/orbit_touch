@@ -53,7 +53,7 @@ import kotlinx.coroutines.withContext
 
 private enum class PickerTab(val title: String) { ACTIONS("Actions"), APPS("Apps"), GESTURES("Gestures") }
 
-private data class AppItem(val packageName: String, val label: String)
+internal data class AppItem(val packageName: String, val label: String)
 
 /**
  * Lets the user choose an action, an app or a recorded gesture.
@@ -351,7 +351,7 @@ private fun PickerRow(entry: MenuEntry, label: String, onClick: () -> Unit) {
     }
 }
 
-private fun loadLaunchableApps(context: Context): List<AppItem> {
+internal fun loadLaunchableApps(context: Context): List<AppItem> {
     val pm = context.packageManager
     val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
     return pm.queryIntentActivities(intent, 0)

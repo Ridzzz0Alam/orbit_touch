@@ -1,5 +1,6 @@
 package com.orbittouch
 
+import android.content.ActivityNotFoundException
 import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -14,11 +15,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.orbittouch.actions.MenuEntry
 import com.orbittouch.ui.GestureRecorderScreen
+import com.orbittouch.ui.GlimpseCallbacks
 import com.orbittouch.ui.OrbitTouchTheme
 import com.orbittouch.ui.SettingsCallbacks
 import com.orbittouch.ui.SettingsScreen
 import com.orbittouch.ui.SetupState
 import com.orbittouch.util.GestureStore
+import com.orbittouch.util.GlimpseSettings
 import com.orbittouch.util.OrbSettings
 import com.orbittouch.util.SetupChecks
 
@@ -58,6 +61,23 @@ class MainActivity : ComponentActivity() {
                     OrbSettings.removeEverywhere(this, MenuEntry.Gesture(g.id))
                 }
             },
+            glimpse = GlimpseCallbacks(
+                openNotificationAccess = {
+                    try {
+                        startActivity(SetupChecks.notificationAccessIntent(this))
+                    } catch (_: ActivityNotFoundException) {
+                        startActivity(SetupChecks.notificationAccessListIntent())
+                    }
+                },
+                setEnabled = { save { GlimpseSettings.setEnabled(this, it) } },
+                setAppAllowed = { pkg, on -> save { GlimpseSettings.setAppAllowed(this, pkg, on) } },
+                setAllApps = { save { GlimpseSettings.setAllApps(this, it) } },
+                setScreenOnSeconds = { save { GlimpseSettings.setScreenOnSeconds(this, it) } },
+                setQuietEnabled = { save { GlimpseSettings.setQuietEnabled(this, it) } },
+                setQuietStart = { save { GlimpseSettings.setQuietStart(this, it) } },
+                setQuietEnd = { save { GlimpseSettings.setQuietEnd(this, it) } },
+                setFollowDnd = { save { GlimpseSettings.setFollowDnd(this, it) } },
+            ),
         )
 
         setContent {
@@ -117,6 +137,8 @@ class MainActivity : ComponentActivity() {
             canWriteSettings = SetupChecks.canWriteSettings(this),
             config = OrbSettings.load(this),
             gestures = GestureStore.all(this),
+            notificationAccessOn = SetupChecks.isNotificationAccessEnabled(this),
+            glimpse = GlimpseSettings.load(this),
         )
     }
 }

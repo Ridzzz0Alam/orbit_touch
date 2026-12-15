@@ -6,8 +6,8 @@ import com.orbittouch.util.OrbSettings
 import com.orbittouch.util.SetupChecks
 
 /**
- * Quick Settings tile that shows or hides the orb. It only flips the same "Show orb" setting
- * as the app's switch; the accessibility service reacts to the change.
+ * Quick Settings tile that hides or shows the orb and the floating volume buttons together.
+ * It doesn't touch their own switches in the app; the accessibility service reacts to the change.
  */
 class OrbTileService : TileService() {
 
@@ -18,14 +18,14 @@ class OrbTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
-        OrbSettings.setOrbEnabled(this, !OrbSettings.isOrbEnabled(this))
+        OrbSettings.setHiddenByTile(this, !OrbSettings.isHiddenByTile(this))
         refresh()
     }
 
     private fun refresh() {
         val tile = qsTile ?: return
         val serviceOn = SetupChecks.isAccessibilityEnabled(this)
-        val orbOn = OrbSettings.isOrbEnabled(this)
+        val orbOn = !OrbSettings.isHiddenByTile(this)
         tile.state = when {
             !serviceOn -> Tile.STATE_UNAVAILABLE
             orbOn -> Tile.STATE_ACTIVE

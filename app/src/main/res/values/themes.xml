@@ -2,4 +2,11 @@
 <resources>
 
     <style name="Theme.OrbitTouch" parent="android:Theme.Material.Light.NoActionBar" />
+
+    <!-- Glimpse's invisible screen-on activity: fully transparent, no animation, no preview. -->
+    <style name="Theme.OrbitTouch.Wake" parent="android:Theme.Translucent.NoTitleBar">
+        <item name="android:windowAnimationStyle">@null</item>
+        <item name="android:windowDisablePreview">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+    </style>
 </resources>

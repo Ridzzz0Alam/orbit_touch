@@ -1,10 +1,24 @@
 # Orbit Touch — progress log
 
-Last updated: 2026-12-13. Read this first when picking the project back up, together with
+Last updated: 2026-12-15. Read this first when picking the project back up, together with
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.6.7 (versionCode 17)**, installed on both the OnePlus 7 and the S23 Ultra.
+**Current version: 0.7.0 (versionCode 20)**, on the OnePlus 7 only (S23 Ultra still has 0.6.7).
+
+## 2026-12-15
+
+- 0.6.8: turning the orb off (tile or "Show orb") also hides the volume buttons. Confirmed, pushed.
+- The owner chose a **Glimpse phase before Phase 4** (like the "Glimpse Notifications" app) and
+  approved the architecture change: `service/GlimpseListenerService` (notification listener) +
+  invisible `WakeActivity` that turns the screen on over the lock screen; no wake locks.
+- 0.6.9 = Glimpse step 1 (Glimpse tab): wake for chosen apps, screen-on time 5-30 s (then the
+  screen is switched off via the accessibility service's lock action), quiet hours, follow Do Not
+  Disturb. Awaiting the owner's test on the OnePlus 7; not committed until confirmed.
+- 0.7.0: screen-on time 0-10 s (0 = phone's own timeout), "All apps" option, and the app's orb /
+  volume switches are separate again while the Quick Settings tile hides both. Awaiting test.
+- Glimpse step 2 (not started): pocket mode (proximity sensor, OnePlus 7 sensor known to
+  misreport) and an on-screen preview card with "hide content while locked".
 
 ## Where we stopped (2026-12-13)
 
@@ -32,7 +46,8 @@ still open (see "Not tested yet" and "Still unchecked" below).
 |---|---|---|
 | 1+2 | Floating orb + menu panel | ✅ Done and pushed |
 | 3 | Gestures & actions | ✅ Tested on the OnePlus 7 (2026-12-13); pinch / multi-finger gestures not done |
-| 4 | Staying alive | ⬜ Not started |
+| Glimpse | Wake screen for notifications | 🟡 Step 1 built (0.6.9), awaiting test; step 2 not started |
+| 4 | Staying alive | ⬜ Not started (after Glimpse) |
 | 5 | Settings | 🟡 Built parts tested on the OnePlus 7 (2026-12-13); "hide orb in chosen apps" not done |
 | extra | Floating volume buttons, radial menu, redesigned app | ✅ Tested on both phones (2026-12-13) |
 

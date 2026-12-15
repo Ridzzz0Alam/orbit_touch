@@ -15,6 +15,25 @@ reported "1.0".
 
 ---
 
+## 0.7.0 — 2026-12-15 (versionCode 20)
+- Changed: Glimpse's screen-on time is now 0–10 seconds (5 at first). 0 means Orbit Touch doesn't
+  switch the screen off itself and the phone's own screen timeout decides.
+- New: "All apps" switch at the top of Glimpse's app list. Every app, including ones installed later,
+  can then wake the screen.
+- Changed: the "Floating Orb" and "Volume Bar" switches in the app now only affect their own
+  button again. The Quick Settings tile still hides and shows both together. While the tile has
+  hidden them, turning either switch on in the app brings things back.
+
+## 0.6.9 — 2026-12-15 (versionCode 19)
+- New: **Glimpse** tab. When a notification arrives while the screen is off, the lock screen
+  lights up so you can see it without touching the phone, then switches off again by itself.
+  - Choose which apps may wake the screen (none are chosen at first).
+  - Choose how long the screen stays on (5–30 seconds). Unlocking keeps it on as normal.
+  - Quiet hours (for example 22:00–07:00) and an option to follow Do Not Disturb.
+  - Silent notifications, ongoing ones (music, downloads) and quiet updates never wake the screen.
+  - Needs "Notification access" turned on once for "Orbit Touch Glimpse". It only looks at which
+    app a notification comes from; messages are never read or saved.
+
 ## 0.6.8 — 2026-12-15 (versionCode 18)
 - Changed: turning the orb off from the Quick Settings tile (or the "Show orb" switch) now hides
   the floating volume buttons too. Turning the orb back on brings both back.

@@ -18,6 +18,8 @@ data class OrbConfig(
     val idleAlpha: Float,
     val fadeDelayMs: Long,
     val volumeButtonsEnabled: Boolean,
+    /** The Quick Settings tile hid everything (orb and volume bar) without changing their switches. */
+    val hiddenByTile: Boolean,
 )
 
 /**
@@ -39,6 +41,7 @@ object OrbSettings {
     const val KEY_IDLE_ALPHA = "idle_alpha"
     const val KEY_FADE_DELAY_MS = "fade_delay_ms"
     const val KEY_VOLUME_BUTTONS = "volume_buttons_enabled"
+    const val KEY_HIDDEN_BY_TILE = "hidden_by_tile"
     /** No longer used (the grid style was removed in 0.6.0); cleared on the next menu save. */
     private const val KEY_MENU_RADIAL = "menu_radial"
     private const val KEY_VOLUME_ON_RIGHT = "volume_buttons_on_right"
@@ -78,6 +81,7 @@ object OrbSettings {
             idleAlpha = p.getFloat(KEY_IDLE_ALPHA, 0.4f).coerceIn(IDLE_ALPHA_RANGE),
             fadeDelayMs = p.getLong(KEY_FADE_DELAY_MS, 3000L).coerceIn(FADE_DELAY_MS_RANGE),
             volumeButtonsEnabled = p.getBoolean(KEY_VOLUME_BUTTONS, false),
+            hiddenByTile = p.getBoolean(KEY_HIDDEN_BY_TILE, false),
         )
     }
 
@@ -119,14 +123,27 @@ object OrbSettings {
 
     // ---- Orb ----
 
-    fun isOrbEnabled(context: Context): Boolean = prefs(context).getBoolean(KEY_ORB_ENABLED, true)
-
+    /** The app's own switches: each one only affects its own overlay. Turning one on also undoes
+     *  a hide from the Quick Settings tile, otherwise the switch would seem to do nothing. */
     fun setOrbEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit { putBoolean(KEY_ORB_ENABLED, enabled) }
+        prefs(context).edit {
+            putBoolean(KEY_ORB_ENABLED, enabled)
+            if (enabled) putBoolean(KEY_HIDDEN_BY_TILE, false)
+        }
     }
 
     fun setVolumeButtonsEnabled(context: Context, enabled: Boolean) {
-        prefs(context).edit { putBoolean(KEY_VOLUME_BUTTONS, enabled) }
+        prefs(context).edit {
+            putBoolean(KEY_VOLUME_BUTTONS, enabled)
+            if (enabled) putBoolean(KEY_HIDDEN_BY_TILE, false)
+        }
+    }
+
+    /** Quick Settings tile: hides or shows the orb and the volume bar together. */
+    fun isHiddenByTile(context: Context): Boolean = prefs(context).getBoolean(KEY_HIDDEN_BY_TILE, false)
+
+    fun setHiddenByTile(context: Context, hidden: Boolean) {
+        prefs(context).edit { putBoolean(KEY_HIDDEN_BY_TILE, hidden) }
     }
 
     /** Where the volume bar was last dropped: right edge or not, and its top in pixels (-1 = never moved). */

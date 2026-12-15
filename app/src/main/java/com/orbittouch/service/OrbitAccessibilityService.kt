@@ -23,6 +23,7 @@ import com.orbittouch.overlay.OrbTouchConfig
 import com.orbittouch.overlay.VolumeButtons
 import com.orbittouch.util.OrbConfig
 import com.orbittouch.util.OrbSettings
+import java.lang.ref.WeakReference
 
 class OrbitAccessibilityService : AccessibilityService() {
 
@@ -36,7 +37,8 @@ class OrbitAccessibilityService : AccessibilityService() {
     // The orb is hidden if any reason applies.
     private var hiddenTemporarily = false // screenshot or gesture playback in progress
     private var hiddenForLockScreen = false
-    private var hiddenByUser = false
+    private var hiddenByUser = false // orb switched off in the app, or everything hidden by the tile
+    private var hiddenByTile = false
     private var hiddenForMenu = false
     private var systemUiInFront = false // last window that came to the front belongs to System UI
 
@@ -44,11 +46,11 @@ class OrbitAccessibilityService : AccessibilityService() {
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         config = OrbSettings.load(this)
         when (key) {
-            OrbSettings.KEY_ORB_ENABLED -> {
-                hiddenByUser = !config.orbEnabled
+            OrbSettings.KEY_ORB_ENABLED, OrbSettings.KEY_HIDDEN_BY_TILE -> {
+                readUserHidden()
                 if (hiddenByUser) menu?.dismiss()
                 applyOrbVisibility()
-                Log.i(TAG, "Orb ${if (hiddenByUser) "turned off" else "turned on"} in settings")
+                Log.i(TAG, "Orb ${if (hiddenByUser) "hidden" else "shown"}, hidden by tile: $hiddenByTile")
             }
             OrbSettings.KEY_VOLUME_BUTTONS -> applyVolumeButtons()
             in OrbSettings.ORB_KEYS -> {
@@ -79,6 +81,7 @@ class OrbitAccessibilityService : AccessibilityService() {
         super.onServiceConnected()
         config = OrbSettings.load(this)
         runner = ActionRunner(this).also { it.start() }
+        current = WeakReference(this)
 
         // The service's own WindowManager carries the token needed for accessibility overlays.
         val wm = getSystemService(WindowManager::class.java)
@@ -118,7 +121,7 @@ class OrbitAccessibilityService : AccessibilityService() {
         )
         receiverRegistered = true
         OrbSettings.registerListener(this, settingsListener)
-        hiddenByUser = !config.orbEnabled
+        readUserHidden()
         applyVolumeButtons()
         // The service can (re)connect while the phone is locked, e.g. right after a reboot.
         setLockScreenHidden(isKeyguardLocked())
@@ -142,10 +145,15 @@ class OrbitAccessibilityService : AccessibilityService() {
         applyOrbVisibility()
     }
 
+    private fun readUserHidden() {
+        hiddenByTile = config.hiddenByTile
+        hiddenByUser = !config.orbEnabled || hiddenByTile
+    }
+
     private fun applyOrbVisibility() {
         orb?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByUser || hiddenForMenu)
-        // Turning the orb off (tile or "Show orb" switch) hides the volume bar too.
-        volumeButtons?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByUser)
+        // The app's orb switch leaves the volume bar alone; the Quick Settings tile hides both.
+        volumeButtons?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByTile)
     }
 
     /** Shows or removes the floating volume buttons to match their switch in settings. */
@@ -269,6 +277,7 @@ class OrbitAccessibilityService : AccessibilityService() {
     }
 
     private fun cleanup() {
+        if (current?.get() === this) current = null
         handler.removeCallbacksAndMessages(null)
         if (receiverRegistered) {
             unregisterReceiver(screenStateReceiver)
@@ -288,5 +297,12 @@ class OrbitAccessibilityService : AccessibilityService() {
     companion object {
         private const val TAG = "OrbitTouch"
         private const val SYSTEM_UI = "com.android.systemui"
+
+        /** The running service, if any. Used by Glimpse to switch the screen off again. */
+        @Volatile private var current: WeakReference<OrbitAccessibilityService>? = null
+
+        /** Locks the phone and turns the screen off. False if the service isn't running. */
+        fun lockScreenNow(): Boolean =
+            current?.get()?.performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN) ?: false
     }
 }

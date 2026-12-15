@@ -1,0 +1,365 @@
+package com.orbittouch.ui
+
+import android.app.TimePickerDialog
+import android.text.format.DateFormat
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.orbittouch.actions.MenuEntry
+import com.orbittouch.util.GlimpseConfig
+import com.orbittouch.util.GlimpseSettings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.util.Calendar
+import kotlin.math.roundToInt
+
+/** What the Glimpse tab can ask the activity to do. */
+class GlimpseCallbacks(
+    val openNotificationAccess: () -> Unit,
+    val setEnabled: (Boolean) -> Unit,
+    val setAppAllowed: (pkg: String, allowed: Boolean) -> Unit,
+    val setAllApps: (Boolean) -> Unit,
+    val setScreenOnSeconds: (Int) -> Unit,
+    val setQuietEnabled: (Boolean) -> Unit,
+    val setQuietStart: (Int) -> Unit,
+    val setQuietEnd: (Int) -> Unit,
+    val setFollowDnd: (Boolean) -> Unit,
+)
+
+@Composable
+fun GlimpseTab(state: SetupState, cb: GlimpseCallbacks) {
+    val g = state.glimpse
+    GlimpseMainCard(state, cb)
+    GlimpseAppsCard(g, cb)
+    SectionCard(
+        title = "Screen on time",
+        subtitle = "How long the lock screen stays lit before it switches off again. Unlocking keeps it on. " +
+            "0 = let the phone's own screen timeout decide.",
+    ) {
+        LabeledSlider(
+            label = "Stay on for",
+            valueText = if (g.screenOnSeconds == 0) "Phone default" else "${g.screenOnSeconds} s",
+            value = g.screenOnSeconds.toFloat(),
+            range = GlimpseSettings.SCREEN_ON_S_RANGE.first.toFloat()..
+                GlimpseSettings.SCREEN_ON_S_RANGE.last.toFloat(),
+            steps = GlimpseSettings.SCREEN_ON_S_RANGE.last - GlimpseSettings.SCREEN_ON_S_RANGE.first - 1,
+            onChange = { cb.setScreenOnSeconds(it.roundToInt()) },
+        )
+    }
+    GlimpseQuietCard(g, cb)
+}
+
+@Composable
+private fun GlimpseMainCard(state: SetupState, cb: GlimpseCallbacks) {
+    val g = state.glimpse
+    SectionCard(
+        title = "Glimpse",
+        subtitle = "Lights up the lock screen when a notification arrives, so you can see it without touching the phone.",
+    ) {
+        SwitchRow(
+            title = "Wake screen for notifications",
+            hint = when {
+                !state.notificationAccessOn -> "Needs notification access first"
+                g.allApps -> "Every app can wake the screen"
+                g.apps.isEmpty() -> "Choose at least one app below"
+                else -> "${g.apps.size} app${if (g.apps.size == 1) "" else "s"} can wake the screen"
+            },
+            checked = g.enabled,
+            enabled = state.notificationAccessOn,
+            onChange = cb.setEnabled,
+        )
+        if (!state.notificationAccessOn) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            Text(
+                "Turn on \"Orbit Touch Glimpse\" on the Notification access page. Orbit Touch only " +
+                    "checks which app a notification is from; it doesn't read or keep the message.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            FilledTonalButton(onClick = cb.openNotificationAccess) { Text("Open notification access") }
+        }
+        if (!state.accessibilityOn) {
+            Text(
+                "The Orbit Touch accessibility service is off. Glimpse needs it to wake and switch off the screen.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+@Composable
+private fun GlimpseAppsCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
+    val context = LocalContext.current
+    var choosing by remember { mutableStateOf(false) }
+    val apps by produceState<List<AppItem>?>(initialValue = null) {
+        value = withContext(Dispatchers.Default) { loadLaunchableApps(context) }
+    }
+    val labels = apps?.associate { it.packageName to it.label }.orEmpty()
+
+    SectionCard(
+        title = "Apps",
+        subtitle = "Only these apps wake the screen. Silent notifications, ongoing ones (music, downloads) and updates never do.",
+    ) {
+        if (g.allApps) {
+            Text(
+                "All apps, including ones you install later.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else if (g.apps.isEmpty()) {
+            Text(
+                "No apps chosen yet.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        } else {
+            g.apps.sortedBy { (labels[it] ?: it).lowercase() }.forEach { pkg ->
+                Row(
+                    Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    EntryBadge(MenuEntry.App(pkg), size = 34.dp)
+                    Text(
+                        labels[pkg] ?: pkg,
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    IconButton(onClick = { cb.setAppAllowed(pkg, false) }) {
+                        UiIcon(
+                            UiGlyphs.CLOSE,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(18.dp),
+                            contentDescription = "Remove",
+                        )
+                    }
+                }
+            }
+        }
+        FilledTonalButton(onClick = { choosing = true }) { Text("Choose apps") }
+    }
+
+    if (choosing) {
+        AppChooserDialog(
+            apps = apps,
+            chosen = g.apps,
+            allApps = g.allApps,
+            onToggle = cb.setAppAllowed,
+            onAllApps = cb.setAllApps,
+            onDismiss = { choosing = false },
+        )
+    }
+}
+
+@Composable
+private fun AppChooserDialog(
+    apps: List<AppItem>?,
+    chosen: Set<String>,
+    allApps: Boolean,
+    onToggle: (String, Boolean) -> Unit,
+    onAllApps: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(0.92f).fillMaxHeight(0.84f),
+        ) {
+            Column(Modifier.padding(top = 20.dp, bottom = 12.dp)) {
+                Text(
+                    "Apps that wake the screen",
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(horizontal = 22.dp),
+                )
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable { onAllApps(!allApps) }
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(Modifier.weight(1f)) {
+                        Text("All apps", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            "Any app can wake the screen, also new ones",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(checked = allApps, onCheckedChange = onAllApps)
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                if (!allApps) OutlinedTextField(
+                    value = query,
+                    onValueChange = { query = it },
+                    placeholder = { Text("Search apps") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp),
+                )
+                Box(Modifier.weight(1f)) {
+                    if (allApps) {
+                        Text(
+                            "Turn off \"All apps\" to pick apps one by one.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.align(Alignment.Center).padding(24.dp),
+                        )
+                    } else if (apps == null) {
+                        CircularProgressIndicator(Modifier.align(Alignment.Center))
+                    } else {
+                        val q = query.trim()
+                        // Chosen apps first so they're easy to find again.
+                        val shown = remember(apps, q) {
+                            apps.filter { q.isEmpty() || it.label.contains(q, ignoreCase = true) }
+                                .sortedBy { if (it.packageName in chosen) 0 else 1 }
+                        }
+                        LazyColumn(
+                            Modifier.fillMaxSize(),
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp),
+                        ) {
+                            items(shown, key = { it.packageName }) { app ->
+                                val on = app.packageName in chosen
+                                Row(
+                                    Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .clickable { onToggle(app.packageName, !on) }
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(14.dp),
+                                ) {
+                                    EntryBadge(MenuEntry.App(app.packageName), size = 36.dp)
+                                    Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                    Checkbox(checked = on, onCheckedChange = { onToggle(app.packageName, it) })
+                                }
+                            }
+                        }
+                    }
+                }
+                Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp), horizontalArrangement = Arrangement.End) {
+                    TextButton(onClick = onDismiss) { Text("Done") }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun GlimpseQuietCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
+    val context = LocalContext.current
+    fun pick(current: Int, onSet: (Int) -> Unit) {
+        TimePickerDialog(
+            context,
+            { _, h, m -> onSet(h * 60 + m) },
+            current / 60,
+            current % 60,
+            DateFormat.is24HourFormat(context),
+        ).show()
+    }
+
+    SectionCard(title = "Quiet time", subtitle = "Times when notifications never wake the screen.") {
+        SwitchRow(
+            title = "Follow Do Not Disturb",
+            hint = "Don't wake for notifications that Do Not Disturb silences",
+            checked = g.followDnd,
+            onChange = cb.setFollowDnd,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+        SwitchRow(
+            title = "Quiet hours",
+            hint = if (g.quietEnabled) "${formatTime(context, g.quietStartMin)} – ${formatTime(context, g.quietEndMin)}"
+            else "Off",
+            checked = g.quietEnabled,
+            onChange = cb.setQuietEnabled,
+        )
+        if (g.quietEnabled) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                FilledTonalButton(onClick = { pick(g.quietStartMin, cb.setQuietStart) }, modifier = Modifier.weight(1f)) {
+                    Text("From ${formatTime(context, g.quietStartMin)}")
+                }
+                FilledTonalButton(onClick = { pick(g.quietEndMin, cb.setQuietEnd) }, modifier = Modifier.weight(1f)) {
+                    Text("Until ${formatTime(context, g.quietEndMin)}")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SwitchRow(
+    title: String,
+    hint: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    enabled: Boolean = true,
+) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .clickable(enabled = enabled) { onChange(!checked) }
+            .padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, style = MaterialTheme.typography.bodyLarge)
+            Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+    }
+}
+
+private fun formatTime(context: android.content.Context, minutes: Int): String {
+    val cal = Calendar.getInstance().apply {
+        set(Calendar.HOUR_OF_DAY, minutes / 60)
+        set(Calendar.MINUTE, minutes % 60)
+    }
+    return DateFormat.getTimeFormat(context).format(cal.time)
+}

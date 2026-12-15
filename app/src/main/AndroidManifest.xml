@@ -44,6 +44,29 @@
             </intent-filter>
         </activity>
 
+        <!-- Glimpse: invisible screen that lights up the lock screen, then closes itself. Own task
+             so it never brings the settings screen forward. -->
+        <activity
+            android:name=".WakeActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="com.orbittouch.glimpse"
+            android:theme="@style/Theme.OrbitTouch.Wake" />
+
+        <!-- Glimpse: hears new notifications (only to decide whether to wake the screen; their
+             content is not read or stored). Turned on under "Notification access". -->
+        <service
+            android:name=".service.GlimpseListenerService"
+            android:exported="true"
+            android:label="@string/glimpse_listener_label"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
+
         <!-- The heart of the app: draws the orb + menu and performs system actions.
              Bound by the system (not a normal background service), so it survives
              battery management far better than a foreground service would. -->

@@ -91,6 +91,7 @@ import androidx.compose.ui.unit.dp
 import com.orbittouch.actions.MenuEntry
 import com.orbittouch.actions.OrbAction
 import com.orbittouch.util.GesturePoint
+import com.orbittouch.util.GlimpseConfig
 import com.orbittouch.util.OrbConfig
 import com.orbittouch.util.OrbSettings
 import com.orbittouch.util.RecordedGesture
@@ -103,6 +104,8 @@ data class SetupState(
     val canWriteSettings: Boolean,
     val config: OrbConfig,
     val gestures: List<RecordedGesture>,
+    val notificationAccessOn: Boolean,
+    val glimpse: GlimpseConfig,
 )
 
 /** Everything the settings screen can ask the activity to do. */
@@ -123,12 +126,14 @@ class SettingsCallbacks(
     val resetMenu: () -> Unit,
     val recordGesture: () -> Unit,
     val deleteGesture: (RecordedGesture) -> Unit,
+    val glimpse: GlimpseCallbacks,
 )
 
 private enum class SettingsTab(val label: String, val iconPath: String) {
     ORB("Orb", UiGlyphs.ORB_TAB),
     MENU("Menu", UiGlyphs.MENU_TAB),
     GESTURES("Gestures", UiGlyphs.GESTURE_TAB),
+    GLIMPSE("Glimpse", UiGlyphs.BELL),
 }
 
 @Composable
@@ -230,6 +235,8 @@ fun SettingsScreen(state: SetupState, adbCommand: String, cb: SettingsCallbacks)
                             GesturesCard(state.gestures, cb)
                             QuickTileCard(state)
                         }
+
+                        SettingsTab.GLIMPSE -> GlimpseTab(state, cb.glimpse)
                     }
                     Spacer(Modifier.height(8.dp))
                 }
@@ -247,7 +254,8 @@ private fun TopHeader(
 ) {
     val activeColor = OrbitStatusColors.active()
     val warningColor = OrbitStatusColors.warning()
-    val isLive = state.accessibilityOn && state.config.orbEnabled
+    val isLive = state.accessibilityOn && !state.config.hiddenByTile &&
+        (state.config.orbEnabled || state.config.volumeButtonsEnabled)
     val statusColor by animateColorAsState(
         targetValue = when {
             !state.accessibilityOn -> warningColor
@@ -328,7 +336,7 @@ private fun TopHeader(
 
 @Composable
 private fun HeroStatusCard(state: SetupState, cb: SettingsCallbacks) {
-    val isLive = state.accessibilityOn && state.config.orbEnabled
+    val isLive = state.accessibilityOn && state.config.orbEnabled && !state.config.hiddenByTile
     var previewIdle by remember { mutableStateOf(false) }
 
     val interaction = remember { MutableInteractionSource() }
@@ -482,17 +490,25 @@ private fun HeroStatusCard(state: SetupState, cb: SettingsCallbacks) {
         ) {
             QuickToggleTile(
                 title = "Floating Orb",
-                subtitle = if (state.config.orbEnabled) "Visible" else "Hidden",
+                subtitle = when {
+                    !state.config.orbEnabled -> "Hidden"
+                    state.config.hiddenByTile -> "Hidden by tile"
+                    else -> "Visible"
+                },
                 iconPath = UiGlyphs.ORB_TAB,
-                checked = state.config.orbEnabled,
+                checked = state.config.orbEnabled && !state.config.hiddenByTile,
                 onCheckedChange = cb.setOrbEnabled,
                 modifier = Modifier.weight(1f),
             )
             QuickToggleTile(
                 title = "Volume Bar",
-                subtitle = if (state.config.volumeButtonsEnabled) "Visible" else "Hidden",
+                subtitle = when {
+                    !state.config.volumeButtonsEnabled -> "Hidden"
+                    state.config.hiddenByTile -> "Hidden by tile"
+                    else -> "Visible"
+                },
                 iconPath = UiGlyphs.VOLUME_BAR,
-                checked = state.config.volumeButtonsEnabled,
+                checked = state.config.volumeButtonsEnabled && !state.config.hiddenByTile,
                 onCheckedChange = cb.setVolumeButtonsEnabled,
                 modifier = Modifier.weight(1f),
             )
@@ -988,7 +1004,7 @@ private fun AppearanceCard(config: OrbConfig, cb: SettingsCallbacks) {
 }
 
 @Composable
-private fun LabeledSlider(
+internal fun LabeledSlider(
     label: String,
     valueText: String,
     value: Float,
@@ -1153,10 +1169,10 @@ private fun GesturesCard(gestures: List<RecordedGesture>, cb: SettingsCallbacks)
 
 @Composable
 private fun QuickTileCard(state: SetupState) {
-    val active = state.accessibilityOn && state.config.orbEnabled
+    val active = state.accessibilityOn && !state.config.hiddenByTile
     SectionCard(
         title = "Quick Settings Tile",
-        subtitle = "Pull down Quick Settings → Edit → drag \"Orbit Touch\" into your tiles to toggle the orb from anywhere.",
+        subtitle = "Pull down Quick Settings → Edit → drag \"Orbit Touch\" into your tiles to hide or show the orb and the volume bar together from anywhere.",
     ) {
         // Mini visual preview of the QS tile
         Row(
@@ -1199,7 +1215,7 @@ private fun QuickTileCard(state: SetupState) {
                 Text(
                     when {
                         !state.accessibilityOn -> "Service off"
-                        state.config.orbEnabled -> "Shown"
+                        !state.config.hiddenByTile -> "Shown"
                         else -> "Hidden"
                     },
                     style = MaterialTheme.typography.bodySmall,
@@ -1260,6 +1276,7 @@ private fun previewState(accessibilityOn: Boolean = true) = SetupState(
         idleAlpha = 0.4f,
         fadeDelayMs = 3000L,
         volumeButtonsEnabled = true,
+        hiddenByTile = false,
     ),
     gestures = listOf(
         RecordedGesture(
@@ -1271,6 +1288,17 @@ private fun previewState(accessibilityOn: Boolean = true) = SetupState(
                 GesturePoint(600f, 510f, 260),
             ),
         ),
+    ),
+    notificationAccessOn = true,
+    glimpse = GlimpseConfig(
+        enabled = true,
+        allApps = false,
+        apps = emptySet(),
+        screenOnSeconds = 5,
+        quietEnabled = false,
+        quietStartMin = 22 * 60,
+        quietEndMin = 7 * 60,
+        followDnd = true,
     ),
 )
 
@@ -1291,6 +1319,7 @@ private val NoOpCallbacks = SettingsCallbacks(
     resetMenu = {},
     recordGesture = {},
     deleteGesture = {},
+    glimpse = GlimpseCallbacks({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}),
 )
 
 @Preview(name = "Settings Dark", showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

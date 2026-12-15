@@ -39,6 +39,10 @@ Personal use only — never published to the Play Store.
 - Core is an `AccessibilityService` (`OrbitAccessibilityService`) drawing overlays with
   `TYPE_ACCESSIBILITY_OVERLAY` and running actions via `performGlobalAction()`.
   No `SYSTEM_ALERT_WINDOW`, no `TYPE_APPLICATION_OVERLAY`, no foreground service.
+- Glimpse (approved by the owner 2026-12-15): `service/GlimpseListenerService` (a
+  `NotificationListenerService`) and the invisible `WakeActivity` (`setTurnScreenOn` +
+  `setShowWhenLocked`) that lights the lock screen; still no wake locks. The screen is switched off
+  again via `OrbitAccessibilityService.lockScreenNow()`.
 - Overlays use classic Views. Jetpack Compose + Material 3 only in `MainActivity`.
 - Settings are stored in SharedPreferences (`util/OrbSettings.kt`, recorded gestures in
   `util/GestureStore.kt` as JSON). The service listens for changes and applies them live.
@@ -95,8 +99,14 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
   0.6.0), holds 1-12 items (`overlay/RadialLayout.kt`); the menu opens next to the orb.
   Current version: see `CHANGELOG.md` (0.6.7 on 2026-12-13; ring size follows the item count). The owner prefers the original
   menu open/close animation: the 0.6.5/0.6.6 rework (delayed start, persistent window) was reverted.
+- **Glimpse phase** (owner's choice: before Phase 4, 2026-12-15) — like the "Glimpse Notifications"
+  app. Step 1 built in 0.6.9/0.7.0, awaiting on-phone testing: wake the screen for notifications from
+  chosen apps or all apps, screen-on time 0-10 s (0 = phone's own timeout), quiet hours, follow Do Not Disturb (Glimpse tab). Step 2 not done:
+  pocket mode (proximity sensor; the OnePlus 7's sensor is known to misreport) and an on-screen
+  preview card (with a "hide content while locked" option).
 - **Phase 4 — Staying alive:** watchdog notification if the accessibility service gets disabled;
   `POST_NOTIFICATIONS`; boot check; guide screen for Samsung "Never sleeping apps" and OnePlus battery settings.
 - **Phase 5 — Settings:** built so far: menu editor (1-12 items, add/replace/remove/swap), orb size,
-  idle opacity, fade delay, double-tap speed, "Show orb" switch + Quick Settings tile.
+  idle opacity, fade delay, double-tap speed, orb and volume-bar switches (each affects only itself)
+  + Quick Settings tile (hides both together, `KEY_HIDDEN_BY_TILE`).
   Not done: hide the orb in selected apps (`TYPE_WINDOW_STATE_CHANGED`).

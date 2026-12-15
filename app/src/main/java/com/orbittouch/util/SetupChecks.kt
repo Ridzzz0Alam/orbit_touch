@@ -7,6 +7,8 @@ import android.content.Intent
 import android.net.Uri
 import android.os.PowerManager
 import android.provider.Settings
+import androidx.core.app.NotificationManagerCompat
+import com.orbittouch.service.GlimpseListenerService
 import com.orbittouch.service.OrbitAccessibilityService
 
 /** Checks and shortcuts for the one-time setup on each phone. */
@@ -20,6 +22,20 @@ object SetupChecks {
         ) ?: return false
         return enabled.split(':').any { ComponentName.unflattenFromString(it) == expected }
     }
+
+    /** Glimpse needs "Notification access" to hear new notifications. */
+    fun isNotificationAccessEnabled(context: Context): Boolean =
+        NotificationManagerCompat.getEnabledListenerPackages(context).contains(context.packageName)
+
+    /** Opens Orbit Touch's own switch on the "Notification access" page. */
+    fun notificationAccessIntent(context: Context): Intent =
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_DETAIL_SETTINGS).putExtra(
+            Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME,
+            ComponentName(context, GlimpseListenerService::class.java).flattenToString(),
+        )
+
+    fun notificationAccessListIntent(): Intent =
+        Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
 
     fun isIgnoringBatteryOptimizations(context: Context): Boolean =
         context.getSystemService(PowerManager::class.java)
