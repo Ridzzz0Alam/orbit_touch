@@ -95,6 +95,7 @@ import com.orbittouch.util.GlimpseConfig
 import com.orbittouch.util.OrbConfig
 import com.orbittouch.util.OrbSettings
 import com.orbittouch.util.RecordedGesture
+import com.orbittouch.util.SetupChecks
 import kotlin.math.roundToInt
 
 /** Live state shown on the settings screen. */
@@ -106,6 +107,7 @@ data class SetupState(
     val gestures: List<RecordedGesture>,
     val notificationAccessOn: Boolean,
     val glimpse: GlimpseConfig,
+    val notificationsAllowed: Boolean,
 )
 
 /** Everything the settings screen can ask the activity to do. */
@@ -127,6 +129,9 @@ class SettingsCallbacks(
     val recordGesture: () -> Unit,
     val deleteGesture: (RecordedGesture) -> Unit,
     val glimpse: GlimpseCallbacks,
+    val requestNotifications: () -> Unit,
+    val openBatterySettings: () -> Unit,
+    val setWatchdog: (Boolean) -> Unit,
 )
 
 private enum class SettingsTab(val label: String, val iconPath: String) {
@@ -215,9 +220,9 @@ fun SettingsScreen(state: SetupState, adbCommand: String, cb: SettingsCallbacks)
                                 state = state,
                                 expanded = setupExpanded,
                                 onToggleExpand = { setupExpanded = !setupExpanded },
-                                adbCommand = adbCommand,
                                 cb = cb,
                             )
+                            KeepRunningCard(state, adbCommand, cb)
                             TapActionsCard(state.config, cb)
                             AppearanceCard(state.config, cb)
                         }
@@ -601,12 +606,13 @@ private fun SetupAccordionCard(
     state: SetupState,
     expanded: Boolean,
     onToggleExpand: () -> Unit,
-    adbCommand: String,
     cb: SettingsCallbacks,
 ) {
-    val context = LocalContext.current
     val requiredDone = listOf(state.accessibilityOn, state.batteryUnrestricted).count { it }
-    val totalChecked = listOf(state.accessibilityOn, state.batteryUnrestricted, state.canWriteSettings).count { it }
+    val checks = listOf(
+        state.accessibilityOn, state.batteryUnrestricted, state.canWriteSettings, state.notificationsAllowed,
+    )
+    val totalChecked = checks.count { it }
     val allCoreReady = requiredDone == 2
     val chevronAngle by animateFloatAsState(
         targetValue = if (expanded) 180f else 0f,
@@ -649,7 +655,7 @@ private fun SetupAccordionCard(
                         style = MaterialTheme.typography.titleMedium,
                     )
                     Text(
-                        "$totalChecked of 3 permissions enabled · tap for device tips",
+                        "$totalChecked of ${checks.size} permissions enabled · tap to see them",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -675,7 +681,7 @@ private fun SetupAccordionCard(
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
                     LinearProgressIndicator(
-                        progress = { totalChecked / 3f },
+                        progress = { totalChecked / checks.size.toFloat() },
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(6.dp)
@@ -719,58 +725,130 @@ private fun SetupAccordionCard(
                         onAction = cb.openWriteSettings,
                     )
 
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("Phone-specific battery tips", style = MaterialTheme.typography.titleSmall)
-                        Text(
-                            "Samsung: Battery → Background usage limits → Never sleeping apps → add Orbit Touch.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            "OnePlus: App info → Battery → Don't optimize, and lock Orbit Touch in Recents.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Surface(
-                            shape = RoundedCornerShape(14.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                SelectionContainer(Modifier.weight(1f)) {
-                                    Text(
-                                        adbCommand,
-                                        fontFamily = FontFamily.Monospace,
-                                        style = MaterialTheme.typography.bodySmall,
-                                    )
-                                }
-                                IconButton(
-                                    onClick = {
-                                        val cm = context.getSystemService(ClipboardManager::class.java)
-                                        cm.setPrimaryClip(ClipData.newPlainText("adb", adbCommand))
-                                        Toast.makeText(context, "Copied ADB command", Toast.LENGTH_SHORT).show()
-                                    },
-                                ) {
-                                    UiIcon(
-                                        UiGlyphs.COPY,
-                                        tint = MaterialTheme.colorScheme.primary,
-                                        modifier = Modifier.size(18.dp),
-                                        contentDescription = "Copy command",
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    SetupStepRow(
+                        title = "Notifications",
+                        body = "Lets Orbit Touch warn you if Android switches it off.",
+                        done = state.notificationsAllowed,
+                        actionLabel = "Allow",
+                        onAction = cb.requestNotifications,
+                    )
                 }
             }
         }
+    }
+}
+
+// ---------------------------------------------------------------- Keep running (Phase 4)
+
+@Composable
+private fun KeepRunningCard(state: SetupState, adbCommand: String, cb: SettingsCallbacks) {
+    val context = LocalContext.current
+    SectionCard(
+        title = "Keep Orbit Touch running",
+        subtitle = "Phones switch background apps off to save battery. These steps stop that, " +
+            "and the warning tells you if it happens anyway.",
+    ) {
+        SwitchRow(
+            title = "Warn me if Orbit Touch stops",
+            hint = when {
+                !state.notificationsAllowed -> "Needs notifications: allow them in the setup card above"
+                !state.notificationAccessOn -> "Works best with Glimpse's notification access on"
+                else -> "A notification if the accessibility service is off or didn't start"
+            },
+            checked = state.config.watchdogEnabled,
+            onChange = cb.setWatchdog,
+        )
+        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+        val samsung = SetupChecks.isSamsung
+        val onePlus = SetupChecks.isOnePlus
+        if (samsung || !onePlus) {
+            GuideSteps(
+                title = if (samsung) "On this Samsung" else "Samsung",
+                steps = listOf(
+                    "Open Battery settings below",
+                    "Background usage limits → Never sleeping apps",
+                    "Tap + and add Orbit Touch",
+                ),
+                actionLabel = "Open Battery settings",
+                onAction = cb.openBatterySettings,
+            )
+        }
+        if (onePlus || !samsung) {
+            GuideSteps(
+                title = if (onePlus) "On this OnePlus" else "OnePlus",
+                steps = listOf(
+                    "App info → Battery → Don't optimize",
+                    "Allow auto-launch for Orbit Touch (App info → Battery, or Settings → Apps → Auto launch), " +
+                        "so it can check itself after a restart",
+                    "Open Recents, and lock Orbit Touch there (the lock icon on its card)",
+                ),
+                actionLabel = "Open App info",
+                onAction = cb.openAppInfo,
+            )
+        }
+        Text(
+            "From a computer, this also keeps Android from putting it to sleep:",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 12.dp, end = 6.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SelectionContainer(Modifier.weight(1f)) {
+                        Text(
+                            adbCommand,
+                            fontFamily = FontFamily.Monospace,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                    IconButton(
+                        onClick = {
+                            val cm = context.getSystemService(ClipboardManager::class.java)
+                            cm.setPrimaryClip(ClipData.newPlainText("adb", adbCommand))
+                            Toast.makeText(context, "Copied ADB command", Toast.LENGTH_SHORT).show()
+                        },
+                    ) {
+                        UiIcon(
+                            UiGlyphs.COPY,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(18.dp),
+                            contentDescription = "Copy command",
+                        )
+                    }
+                }
+            }
+    }
+}
+
+@Composable
+private fun GuideSteps(title: String, steps: List<String>, actionLabel: String, onAction: () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Text(title, style = MaterialTheme.typography.titleSmall)
+        steps.forEachIndexed { i, step ->
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "${i + 1}.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.primary,
+                    fontWeight = FontWeight.Bold,
+                )
+                Text(
+                    step,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        FilledTonalButton(onClick = onAction) { Text(actionLabel) }
     }
 }
 
@@ -1279,6 +1357,7 @@ private fun previewState(accessibilityOn: Boolean = true) = SetupState(
         fadeDelayMs = 3000L,
         volumeButtonsEnabled = true,
         hiddenByTile = false,
+        watchdogEnabled = true,
     ),
     gestures = listOf(
         RecordedGesture(
@@ -1305,6 +1384,7 @@ private fun previewState(accessibilityOn: Boolean = true) = SetupState(
         previewCard = true,
         previewHideText = false,
     ),
+    notificationsAllowed = true,
 )
 
 private val NoOpCallbacks = SettingsCallbacks(
@@ -1325,6 +1405,9 @@ private val NoOpCallbacks = SettingsCallbacks(
     recordGesture = {},
     deleteGesture = {},
     glimpse = GlimpseCallbacks({}, {}, { _, _ -> }, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}),
+    requestNotifications = {},
+    openBatterySettings = {},
+    setWatchdog = {},
 )
 
 @Preview(name = "Settings Dark", showSystemUi = true, uiMode = Configuration.UI_MODE_NIGHT_YES)

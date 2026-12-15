@@ -29,6 +29,7 @@ import com.orbittouch.overlay.OrbTouchConfig
 import com.orbittouch.overlay.VolumeButtons
 import com.orbittouch.util.OrbConfig
 import com.orbittouch.util.OrbSettings
+import com.orbittouch.util.Watchdog
 import java.lang.ref.WeakReference
 
 class OrbitAccessibilityService : AccessibilityService() {
@@ -93,6 +94,7 @@ class OrbitAccessibilityService : AccessibilityService() {
         config = OrbSettings.load(this)
         runner = ActionRunner(this).also { it.start() }
         current = WeakReference(this)
+        Watchdog.clear(this) // running again: drop any "Orbit Touch is off" warning
         glimpseCard = GlimpseCard(
             this,
             getSystemService(WindowManager::class.java),
@@ -353,6 +355,9 @@ class OrbitAccessibilityService : AccessibilityService() {
 
         /** The running service, if any. Used by Glimpse to switch the screen off again. */
         @Volatile private var current: WeakReference<OrbitAccessibilityService>? = null
+
+        /** True while the service is connected (same process as everything else). */
+        val isRunning: Boolean get() = current?.get() != null
 
         /** Locks the phone and turns the screen off. False if the service isn't running. */
         fun lockScreenNow(): Boolean =

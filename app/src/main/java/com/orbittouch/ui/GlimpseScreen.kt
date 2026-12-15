@@ -406,7 +406,7 @@ private fun GlimpseQuietCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
 }
 
 @Composable
-private fun SwitchRow(
+internal fun SwitchRow(
     title: String,
     hint: String,
     checked: Boolean,

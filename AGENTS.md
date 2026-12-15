@@ -104,8 +104,12 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
   chosen apps or all apps, screen-on time 0-10 s (0 = phone's own timeout), quiet hours, follow Do Not Disturb (Glimpse tab). Step 1 done
   (0.7.4). Step 2 done in 0.7.5 (tested on the OnePlus 7): pocket mode (one proximity reading per
   notification) and the lock-screen preview card (`overlay/GlimpseCard.kt`, "Hide message text").
-- **Phase 4 — Staying alive:** watchdog notification if the accessibility service gets disabled;
-  `POST_NOTIFICATIONS`; boot check; guide screen for Samsung "Never sleeping apps" and OnePlus battery settings.
+- **Phase 4 — Staying alive:** done in 0.7.9 (tested on the OnePlus 7, installed on both): `util/Watchdog.kt` warns
+  with a notification when the accessibility service is off or on-but-not-running; the Glimpse
+  listener watches `ENABLED_ACCESSIBILITY_SERVICES` with a ContentObserver (no polling) and checks
+  15 s after connecting; `service/BootReceiver` checks after boot / app update (OnePlus blocks
+  this unless auto-launch is allowed); `POST_NOTIFICATIONS` step in the setup card; "Keep Orbit
+  Touch running" card with per-phone battery steps.
 - **Phase 5 — Settings:** built so far: menu editor (1-12 items, add/replace/remove/swap), orb size,
   idle opacity, fade delay, double-tap speed, orb and volume-bar switches (each affects only itself)
   + Quick Settings tile (hides both together, `KEY_HIDDEN_BY_TILE`).

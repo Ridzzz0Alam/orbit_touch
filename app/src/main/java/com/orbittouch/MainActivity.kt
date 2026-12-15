@@ -1,10 +1,13 @@
 package com.orbittouch
 
+import android.Manifest
 import android.content.SharedPreferences
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,6 +26,7 @@ import com.orbittouch.util.GestureStore
 import com.orbittouch.util.GlimpseSettings
 import com.orbittouch.util.OrbSettings
 import com.orbittouch.util.SetupChecks
+import com.orbittouch.util.Watchdog
 
 /** Setup + settings screen. Every change is saved straight away; the service picks it up live. */
 class MainActivity : ComponentActivity() {
@@ -33,6 +37,23 @@ class MainActivity : ComponentActivity() {
     /** Changes made outside this screen (e.g. the Quick Settings tile, which does not pause the
      *  activity when the shade is pulled down over it) show up immediately. */
     private val prefsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> reload() }
+
+    private val notificationPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { reload() }
+
+    /** Android 13+: ask once (or again after one "Don't allow"); otherwise open the app's notification page. */
+    private fun requestNotifications() {
+        val canAsk = Build.VERSION.SDK_INT >= 33 && (
+            !OrbSettings.askedNotifications(this) ||
+                shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)
+            )
+        if (canAsk) {
+            OrbSettings.setAskedNotifications(this)
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            runCatching { startActivity(SetupChecks.appNotificationSettingsIntent(this)) }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -58,6 +79,17 @@ class MainActivity : ComponentActivity() {
                 save {
                     GestureStore.delete(this, g.id)
                     OrbSettings.removeEverywhere(this, MenuEntry.Gesture(g.id))
+                }
+            },
+            requestNotifications = ::requestNotifications,
+            openBatterySettings = {
+                runCatching { startActivity(SetupChecks.batterySettingsIntent()) }
+                    .onFailure { runCatching { startActivity(SetupChecks.appDetailsIntent(this)) } }
+            },
+            setWatchdog = { on ->
+                save {
+                    OrbSettings.setWatchdogEnabled(this, on)
+                    if (on) Watchdog.check(this, allowNotRunning = true) else Watchdog.clear(this)
                 }
             },
             glimpse = GlimpseCallbacks(
@@ -142,6 +174,7 @@ class MainActivity : ComponentActivity() {
             gestures = GestureStore.all(this),
             notificationAccessOn = SetupChecks.isNotificationAccessEnabled(this),
             glimpse = GlimpseSettings.load(this),
+            notificationsAllowed = SetupChecks.canPostNotifications(this),
         )
     }
 }

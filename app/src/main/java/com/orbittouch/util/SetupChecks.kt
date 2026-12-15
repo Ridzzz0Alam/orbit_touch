@@ -5,6 +5,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
 import androidx.core.app.NotificationManagerCompat
@@ -36,6 +37,20 @@ object SetupChecks {
 
     fun notificationAccessListIntent(): Intent =
         Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)
+
+    /** The watchdog's warning needs this; asked for on Android 13+, on by default before. */
+    fun canPostNotifications(context: Context): Boolean =
+        NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    fun appNotificationSettingsIntent(context: Context): Intent =
+        Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+            .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+
+    /** The phone's Battery page: on Samsung, "Background usage limits" lives here. */
+    fun batterySettingsIntent(): Intent = Intent(Intent.ACTION_POWER_USAGE_SUMMARY)
+
+    val isSamsung: Boolean get() = Build.MANUFACTURER.equals("samsung", ignoreCase = true)
+    val isOnePlus: Boolean get() = Build.MANUFACTURER.equals("oneplus", ignoreCase = true)
 
     fun isIgnoringBatteryOptimizations(context: Context): Boolean =
         context.getSystemService(PowerManager::class.java)

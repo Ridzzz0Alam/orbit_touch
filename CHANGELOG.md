@@ -15,6 +15,20 @@ reported "1.0".
 
 ---
 
+## 0.7.9 — 2026-12-15 (versionCode 29)
+- New: **Warning when Orbit Touch stops.** If Android switches off Orbit Touch's accessibility
+  service (after an update, a crash or a battery clean-up), you get a notification instead of the
+  orb just disappearing. Tap it to go straight to the switch.
+  - It also warns when the service is switched on but didn't start, which can happen after an
+    update. Turning Orbit Touch off and on again fixes that.
+  - It checks once after the phone restarts and after each update of the app.
+  - It works best with Glimpse's notification access on. You can turn the warning off under
+    "Keep Orbit Touch running".
+- New: **Notifications** step in the setup card. Android 13 and newer asks once, so the warning can appear.
+- New: **Keep Orbit Touch running** card on the Orb tab, with the battery steps for your phone
+  (Samsung: Never sleeping apps; OnePlus: Don't optimize, allow auto-launch and lock in Recents) and buttons that
+  open the right settings page.
+
 ## 0.7.8 — 2026-12-15 (versionCode 28)
 - Changed: expanding the preview card with ▾ keeps the screen on for at least 8 seconds, so
   there's time to read the whole message. Collapsing it goes back to your normal screen-on time.

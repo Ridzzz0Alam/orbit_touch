@@ -4,7 +4,7 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.7.8 (versionCode 28)**, installed on both the OnePlus 7 and the S23 Ultra.
+**Current version: 0.7.9 (versionCode 29)**, installed on both the OnePlus 7 and the S23 Ultra.
 
 ## 2026-12-15
 
@@ -41,6 +41,13 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
   ▾ expands), max ~74% of the screen wide. 0.7.8: the owner's follow-up fixes (expand keeps the
   screen on at least 8 s, line breaks flattened, precise ▾ hit area, no touches while dismissing).
   Pushed; installed on both phones.
+- 0.7.9 = Phase 4 (staying alive): watchdog warning notification (off / on-but-not-running),
+  reboot and update check, notifications setup step, "Keep Orbit Touch running" card. OnePlus's
+  OplusAppStartupManager blocks the app from starting for MY_PACKAGE_REPLACED (and likely
+  BOOT_COMPLETED) unless auto-launch is allowed; the Glimpse listener's check covers that.
+  adb can't toggle the accessibility setting on the OnePlus, so the off/on test is the owner's.
+  Confirmed by the owner on the OnePlus, pushed. On the S23 the update check runs (Samsung
+  doesn't block it). Phase 4 done.
 
 ## Where we stopped (2026-12-13)
 
@@ -69,7 +76,7 @@ still open (see "Not tested yet" and "Still unchecked" below).
 | 1+2 | Floating orb + menu panel | ✅ Done and pushed |
 | 3 | Gestures & actions | ✅ Tested on the OnePlus 7 (2026-12-13); pinch / multi-finger gestures not done |
 | Glimpse | Wake screen for notifications | ✅ Steps 1 and 2 done (0.7.5), tested on the OnePlus 7 |
-| 4 | Staying alive | ⬜ Not started (after Glimpse) |
+| 4 | Staying alive | ✅ Done in 0.7.9 (tested on the OnePlus 7) |
 | 5 | Settings | 🟡 Built parts tested on the OnePlus 7 (2026-12-13); "hide orb in chosen apps" not done |
 | extra | Floating volume buttons, radial menu, redesigned app | ✅ Tested on both phones (2026-12-13) |
 

@@ -7,6 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.database.ContentObserver
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
@@ -16,6 +17,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
+import android.provider.Settings
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -24,6 +26,7 @@ import com.orbittouch.WakeActivity
 import com.orbittouch.overlay.GlimpsePreview
 import com.orbittouch.util.GlimpseConfig
 import com.orbittouch.util.GlimpseSettings
+import com.orbittouch.util.Watchdog
 import java.lang.ref.WeakReference
 
 /**
@@ -71,9 +74,36 @@ class GlimpseListenerService : NotificationListenerService() {
     }
     private var receiverRegistered = false
 
+    // ---- Watchdog (Phase 4) ----
+    // This listener is a second service Android keeps running, so it can notice when the
+    // accessibility service is switched off, and warn, even though that service is gone.
+
+    private val watchdogCheck = Runnable { Watchdog.check(this, allowNotRunning = true) }
+
+    private val accessibilityObserver = object : ContentObserver(handler) {
+        override fun onChange(selfChange: Boolean) {
+            Watchdog.check(this@GlimpseListenerService, allowNotRunning = false)
+            // Switched on again: give Android a moment to connect it, then make sure it did.
+            handler.removeCallbacks(watchdogCheck)
+            handler.postDelayed(watchdogCheck, Watchdog.CONNECT_GRACE_MS)
+        }
+    }
+    private var observerRegistered = false
+
     override fun onListenerConnected() {
         super.onListenerConnected()
         current = WeakReference(this)
+        if (!observerRegistered) {
+            contentResolver.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES),
+                false,
+                accessibilityObserver,
+            )
+            observerRegistered = true
+        }
+        // Right after boot or an update the service may still be connecting.
+        Watchdog.check(this, allowNotRunning = false)
+        handler.postDelayed(watchdogCheck, Watchdog.CONNECT_GRACE_MS)
         // Seed with already-active notifications so silent updates to pre-existing ones don't wake.
         seenKeys.clear()
         runCatching {
@@ -104,6 +134,10 @@ class GlimpseListenerService : NotificationListenerService() {
 
     private fun cleanup() {
         if (current?.get() === this) current = null
+        if (observerRegistered) {
+            contentResolver.unregisterContentObserver(accessibilityObserver)
+            observerRegistered = false
+        }
         cancelPocketCheck()
         handler.removeCallbacksAndMessages(null)
         seenKeys.clear()

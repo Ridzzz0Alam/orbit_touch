@@ -20,6 +20,8 @@ data class OrbConfig(
     val volumeButtonsEnabled: Boolean,
     /** The Quick Settings tile hid everything (orb and volume bar) without changing their switches. */
     val hiddenByTile: Boolean,
+    /** Warn with a notification when the accessibility service stops (Phase 4). */
+    val watchdogEnabled: Boolean,
 )
 
 /**
@@ -42,6 +44,8 @@ object OrbSettings {
     const val KEY_FADE_DELAY_MS = "fade_delay_ms"
     const val KEY_VOLUME_BUTTONS = "volume_buttons_enabled"
     const val KEY_HIDDEN_BY_TILE = "hidden_by_tile"
+    const val KEY_WATCHDOG = "watchdog_enabled"
+    private const val KEY_ASKED_NOTIFICATIONS = "asked_notifications"
     /** No longer used (the grid style was removed in 0.6.0); cleared on the next menu save. */
     private const val KEY_MENU_RADIAL = "menu_radial"
     private const val KEY_VOLUME_ON_RIGHT = "volume_buttons_on_right"
@@ -82,6 +86,7 @@ object OrbSettings {
             fadeDelayMs = p.getLong(KEY_FADE_DELAY_MS, 3000L).coerceIn(FADE_DELAY_MS_RANGE),
             volumeButtonsEnabled = p.getBoolean(KEY_VOLUME_BUTTONS, false),
             hiddenByTile = p.getBoolean(KEY_HIDDEN_BY_TILE, false),
+            watchdogEnabled = p.getBoolean(KEY_WATCHDOG, true),
         )
     }
 
@@ -138,6 +143,15 @@ object OrbSettings {
             if (enabled) putBoolean(KEY_HIDDEN_BY_TILE, false)
         }
     }
+
+    fun setWatchdogEnabled(context: Context, enabled: Boolean) =
+        prefs(context).edit { putBoolean(KEY_WATCHDOG, enabled) }
+
+    /** Whether the notification permission prompt was shown once (Android 13+). */
+    fun askedNotifications(context: Context): Boolean = prefs(context).getBoolean(KEY_ASKED_NOTIFICATIONS, false)
+
+    fun setAskedNotifications(context: Context) =
+        prefs(context).edit { putBoolean(KEY_ASKED_NOTIFICATIONS, true) }
 
     /** Quick Settings tile: hides or shows the orb and the volume bar together. */
     fun isHiddenByTile(context: Context): Boolean = prefs(context).getBoolean(KEY_HIDDEN_BY_TILE, false)
