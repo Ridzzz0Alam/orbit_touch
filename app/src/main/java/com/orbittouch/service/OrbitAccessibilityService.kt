@@ -97,7 +97,10 @@ class OrbitAccessibilityService : AccessibilityService() {
             this,
             getSystemService(WindowManager::class.java),
             onOpen = ::openGlimpse,
-            onDismiss = { Log.d(TAG, "Glimpse card dismissed") },
+            onDismiss = {
+                GlimpseListenerService.onCardDismissed()
+                Log.d(TAG, "Glimpse card dismissed")
+            },
         )
 
         // The service's own WindowManager carries the token needed for accessibility overlays.
@@ -159,6 +162,7 @@ class OrbitAccessibilityService : AccessibilityService() {
 
     private fun setLockScreenHidden(hidden: Boolean) {
         hiddenForLockScreen = hidden
+        if (!hidden) glimpseCard?.hide()
         applyOrbVisibility()
     }
 
@@ -261,8 +265,9 @@ class OrbitAccessibilityService : AccessibilityService() {
     /** Tapped the Glimpse card: open the notification. On the lock screen Android asks to unlock first. */
     private fun openGlimpse(preview: GlimpsePreview) {
         glimpseCard?.hide()
-        GlimpseListenerService.onCardOpened(preview)
-        val intent = preview.contentIntent ?: return
+        val intent = preview.contentIntent
+        GlimpseListenerService.onCardOpened(preview, cancelIfAutoCancel = intent != null)
+        if (intent == null) return
         try {
             // The card is our visible window, so the system lets this start the app.
             val options = if (Build.VERSION.SDK_INT >= 36) {
@@ -281,6 +286,8 @@ class OrbitAccessibilityService : AccessibilityService() {
             Log.i(TAG, "Glimpse: opened notification from ${preview.packageName}")
         } catch (e: PendingIntent.CanceledException) {
             Log.w(TAG, "Glimpse: the notification can no longer be opened", e)
+        } catch (e: RuntimeException) {
+            Log.w(TAG, "Glimpse: could not open notification", e)
         }
     }
 

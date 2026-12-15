@@ -15,6 +15,23 @@ reported "1.0".
 
 ---
 
+## 0.7.6 — 2026-12-15 (versionCode 26)
+- Fixed: replacing or swapping app shortcuts in the menu editor now updates the app icon right away
+  instead of keeping the previous app's icon, and icons no longer flash a Home icon while loading.
+- Fixed: Glimpse no longer switches off the screen during a phone call, no longer wakes for silent
+  updates to notifications that were already there before a restart, and skips hidden system
+  services when "All apps" is turned on.
+- Fixed: unlocking the phone right as a notification arrives (or while pocket mode is checking the
+  sensor) can no longer pop up the preview card over an unlocked app, and a new notification
+  arriving right after dismissing the card no longer makes the new card disappear.
+- Fixed: lock-screen taps work right away when Glimpse wakes the screen, and swiping the preview
+  card sideways glides smoothly all the way off the screen edge.
+- Fixed: the Quick Settings tile now shows "Off in app" when both the orb and volume bar are turned
+  off inside the app (and tapping it turns the orb back on).
+- Fixed: small display fixes in settings (volume-bar-only header text, Device submenu preview now
+  lists all 11 controls in an even grid, and the Glimpse switch reflects when notification access is
+  off).
+
 ## 0.7.5 — 2026-12-15 (versionCode 25)
 - New: **Preview card** in Glimpse. When a notification lights up the screen, a card at the top
   of the lock screen shows the app, the title and the message. Tap it to open the notification

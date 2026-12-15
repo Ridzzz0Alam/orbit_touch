@@ -296,9 +296,10 @@ private fun TopHeader(
             Text(
                 when {
                     !state.accessibilityOn -> "Enable the service to float over apps"
-                    isLive && state.config.volumeButtonsEnabled -> "Orb & volume bar floating"
+                    isLive && state.config.orbEnabled && state.config.volumeButtonsEnabled -> "Orb & volume bar floating"
+                    isLive && state.config.volumeButtonsEnabled -> "Volume bar floating over apps"
                     isLive -> "Floating over every app"
-                    else -> "Service ready · orb hidden"
+                    else -> "Service ready · hidden"
                 },
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1049,7 +1050,7 @@ internal fun LabeledSlider(
 private fun DeviceSubmenuPreviewCard() {
     SectionCard(
         title = "Device Submenu",
-        subtitle = "Add \"Device\" to your menu to get quick access to all 8 controls below.",
+        subtitle = "Add \"Device\" to your menu to get quick access to all ${OrbAction.DEVICE_LAYOUT.size} controls below.",
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             OrbAction.DEVICE_LAYOUT.chunked(4).forEach { row ->
@@ -1076,6 +1077,7 @@ private fun DeviceSubmenuPreviewCard() {
                             )
                         }
                     }
+                    repeat(4 - row.size) { Spacer(Modifier.weight(1f)) }
                 }
             }
         }

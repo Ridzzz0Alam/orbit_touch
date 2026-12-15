@@ -1,6 +1,5 @@
 package com.orbittouch
 
-import android.content.ActivityNotFoundException
 import android.content.SharedPreferences
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -63,10 +62,10 @@ class MainActivity : ComponentActivity() {
             },
             glimpse = GlimpseCallbacks(
                 openNotificationAccess = {
-                    try {
+                    runCatching {
                         startActivity(SetupChecks.notificationAccessIntent(this))
-                    } catch (_: ActivityNotFoundException) {
-                        startActivity(SetupChecks.notificationAccessListIntent())
+                    }.onFailure {
+                        runCatching { startActivity(SetupChecks.notificationAccessListIntent()) }
                     }
                 },
                 setEnabled = { save { GlimpseSettings.setEnabled(this, it) } },

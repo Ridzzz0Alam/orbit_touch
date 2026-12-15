@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
@@ -129,17 +130,30 @@ private object AppIconCache {
 fun EntryIcon(entry: MenuEntry, modifier: Modifier = Modifier, tint: Color = Color.White) {
     if (entry is MenuEntry.App) {
         val context = LocalContext.current
+        val pkg = entry.packageName
+        val cached = AppIconCache.get(pkg)
         // Icons load off the main thread and are cached, so long app lists stay smooth.
-        val bitmap by produceState(AppIconCache.get(entry.packageName), entry.packageName) {
-            if (value == null) {
-                value = withContext(Dispatchers.Default) { AppIconCache.load(context, entry.packageName) }
+        // Always update value when pkg changes so reused slots never stay stuck on an old icon.
+        val loaded by produceState(initialValue = (cached != null) to cached, key1 = pkg) {
+            val hit = AppIconCache.get(pkg)
+            if (hit != null) {
+                value = true to hit
+            } else {
+                value = false to null
+                val icon = withContext(Dispatchers.Default) { AppIconCache.load(context, pkg) }
+                value = true to icon
             }
         }
-        val icon = bitmap
-        if (icon != null) {
-            Image(icon, contentDescription = null, modifier = modifier)
-            return
+        val (done, icon) = loaded
+        when {
+            icon != null -> Image(icon, contentDescription = null, modifier = modifier)
+            !done -> Spacer(modifier)
+            else -> {
+                val vector = remember { glyphVector(OrbAction.HOME.pathData) }
+                Icon(vector, contentDescription = null, tint = tint, modifier = modifier)
+            }
         }
+        return
     }
     val path = pathFor(entry)
     val vector = remember(path) { glyphVector(path) }

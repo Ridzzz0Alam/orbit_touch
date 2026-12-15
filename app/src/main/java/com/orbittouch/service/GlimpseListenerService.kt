@@ -11,9 +11,11 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.media.AudioManager
 import android.os.Handler
 import android.os.Looper
 import android.os.PowerManager
+import android.os.SystemClock
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
@@ -39,13 +41,16 @@ class GlimpseListenerService : NotificationListenerService() {
     private var offPending = false
     /** The screen is on because Glimpse turned it on (not because the user is using the phone). */
     private var litByGlimpse = false
+    /** Elapsed realtime of the last WakeActivity launch, to coalesce rapid bursts. */
+    private var lastWakeAt = 0L
 
     private val screenOff = Runnable {
         offPending = false
         val power = getSystemService(PowerManager::class.java)
         val keyguard = getSystemService(KeyguardManager::class.java)
-        // Only switch off if nobody has unlocked the phone in the meantime.
-        if (power.isInteractive && keyguard.isKeyguardLocked) {
+        val audio = getSystemService(AudioManager::class.java)
+        // Only switch off if nobody has unlocked the phone and no call is ringing/active.
+        if (power.isInteractive && keyguard.isKeyguardLocked && audio.mode == AudioManager.MODE_NORMAL) {
             val done = OrbitAccessibilityService.lockScreenNow()
             Log.i(TAG, if (done) "Glimpse: screen off again" else "Glimpse: could not switch screen off (service off)")
         }
@@ -57,7 +62,11 @@ class GlimpseListenerService : NotificationListenerService() {
             handler.removeCallbacks(screenOff)
             offPending = false
             litByGlimpse = false
+            lastWakeAt = 0L
             cardKey = null
+            if (intent.action == Intent.ACTION_USER_PRESENT) {
+                cancelPocketCheck()
+            }
         }
     }
     private var receiverRegistered = false
@@ -65,6 +74,11 @@ class GlimpseListenerService : NotificationListenerService() {
     override fun onListenerConnected() {
         super.onListenerConnected()
         current = WeakReference(this)
+        // Seed with already-active notifications so silent updates to pre-existing ones don't wake.
+        seenKeys.clear()
+        runCatching {
+            activeNotifications?.takeLast(MAX_SEEN_KEYS)?.forEach { seenKeys.add(it.key) }
+        }
         if (!receiverRegistered) {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
@@ -90,11 +104,13 @@ class GlimpseListenerService : NotificationListenerService() {
 
     private fun cleanup() {
         if (current?.get() === this) current = null
-        pocketCheck?.let { getSystemService(SensorManager::class.java).unregisterListener(it) }
-        pocketCheck = null
-        pendingPocket = null
+        cancelPocketCheck()
         handler.removeCallbacksAndMessages(null)
+        seenKeys.clear()
         offPending = false
+        litByGlimpse = false
+        lastWakeAt = 0L
+        cardKey = null
         if (receiverRegistered) {
             unregisterReceiver(screenReceiver)
             receiverRegistered = false
@@ -113,10 +129,15 @@ class GlimpseListenerService : NotificationListenerService() {
     override fun onNotificationPosted(sbn: StatusBarNotification, rankingMap: RankingMap?) {
         val config = GlimpseSettings.load(this)
         if (!config.enabled || sbn.packageName == packageName || !config.allows(sbn.packageName)) return
+        // When "All apps" is on, skip non-launchable system packages (android, SystemUI, etc.).
+        if (config.allApps && packageManager.getLaunchIntentForPackage(sbn.packageName) == null) {
+            Log.d(TAG, "Glimpse: skipping non-launchable system package ${sbn.packageName}")
+            return
+        }
 
         val n = sbn.notification
         val firstTime = seenKeys.add(sbn.key)
-        if (seenKeys.size > 200) seenKeys.remove(seenKeys.first())
+        if (seenKeys.size > MAX_SEEN_KEYS) seenKeys.remove(seenKeys.first())
 
         val reason = when {
             !sbn.isClearable || n.flags and Notification.FLAG_ONGOING_EVENT != 0 -> "ongoing"
@@ -127,13 +148,11 @@ class GlimpseListenerService : NotificationListenerService() {
             ?: if (config.isQuietNow()) "quiet hours" else null
 
         if (reason == null && getSystemService(PowerManager::class.java).isInteractive) {
-            // Already lit by an earlier Glimpse: keep it on a little longer for the new one.
-            if (litByGlimpse) {
-                if (offPending && config.screenOnSeconds > 0) armScreenOff(config.screenOnSeconds)
-                showCard(sbn, config)
-            } else if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
-                // On the lock screen anyway (or another app lit it for this same notification):
-                // still show the card.
+            // Only act if the phone is still locked; never pop up a lock-screen card while unlocked.
+            if (getSystemService(KeyguardManager::class.java).isKeyguardLocked) {
+                if (litByGlimpse && offPending && config.screenOnSeconds > 0) {
+                    armScreenOff(config.screenOnSeconds)
+                }
                 showCard(sbn, config)
             }
             Log.d(TAG, "Glimpse: screen already on for ${sbn.packageName}")
@@ -161,6 +180,13 @@ class GlimpseListenerService : NotificationListenerService() {
     private var pendingPocket: StatusBarNotification? = null
     private var pocketCheck: SensorEventListener? = null
     private val pocketTimeout = Runnable { finishPocketCheck(covered = null) }
+
+    private fun cancelPocketCheck() {
+        handler.removeCallbacks(pocketTimeout)
+        pocketCheck?.let { getSystemService(SensorManager::class.java).unregisterListener(it) }
+        pocketCheck = null
+        pendingPocket = null
+    }
 
     /**
      * Reads the proximity sensor once (it's off the rest of the time). Covered = in a pocket, a bag
@@ -195,19 +221,31 @@ class GlimpseListenerService : NotificationListenerService() {
     }
 
     private fun finishPocketCheck(covered: Boolean?) {
-        handler.removeCallbacks(pocketTimeout)
-        pocketCheck?.let { getSystemService(SensorManager::class.java).unregisterListener(it) }
-        pocketCheck = null
-        val sbn = pendingPocket ?: return
-        pendingPocket = null
-        when (covered) {
-            true -> Log.i(TAG, "Glimpse: sensor covered (pocket), not waking for ${sbn.packageName}")
-            null -> {
-                Log.d(TAG, "Glimpse: no proximity reading in time, waking anyway")
-                wakeFor(sbn, GlimpseSettings.load(this))
-            }
-            false -> wakeFor(sbn, GlimpseSettings.load(this))
+        val sbn = pendingPocket
+        cancelPocketCheck()
+        if (sbn == null) return
+        if (covered == true) {
+            Log.i(TAG, "Glimpse: sensor covered (pocket), not waking for ${sbn.packageName}")
+            return
         }
+        if (covered == null) {
+            Log.d(TAG, "Glimpse: no proximity reading in time, waking anyway")
+        }
+        // Re-check state in case the user turned Glimpse off or unlocked during the sensor wait.
+        val config = GlimpseSettings.load(this)
+        if (!config.enabled || !config.allows(sbn.packageName)) return
+        val power = getSystemService(PowerManager::class.java)
+        val keyguard = getSystemService(KeyguardManager::class.java)
+        if (power.isInteractive) {
+            if (keyguard.isKeyguardLocked) {
+                if (litByGlimpse && offPending && config.screenOnSeconds > 0) {
+                    armScreenOff(config.screenOnSeconds)
+                }
+                showCard(sbn, config)
+            }
+            return
+        }
+        wakeFor(sbn, config)
     }
 
     // ---- Preview card ----
@@ -252,8 +290,14 @@ class GlimpseListenerService : NotificationListenerService() {
         }
     }
 
-    /** True if the screen-on screen could be started. */
+    /** True if the screen-on screen could be started (or was just started for a burst). */
     private fun wake(pkg: String, seconds: Int): Boolean {
+        val now = SystemClock.elapsedRealtime()
+        if (litByGlimpse && now - lastWakeAt < WAKE_DEBOUNCE_MS) {
+            if (seconds > 0) armScreenOff(seconds)
+            Log.d(TAG, "Glimpse: wake already in flight for $pkg")
+            return true
+        }
         try {
             startActivity(
                 Intent(this, WakeActivity::class.java).addFlags(
@@ -265,6 +309,7 @@ class GlimpseListenerService : NotificationListenerService() {
             Log.w(TAG, "Glimpse: could not wake the screen", e)
             return false
         }
+        lastWakeAt = now
         litByGlimpse = true
         if (seconds > 0) {
             armScreenOff(seconds)
@@ -282,22 +327,32 @@ class GlimpseListenerService : NotificationListenerService() {
     }
 
     /** The card was tapped: let the user unlock in peace, and clear the notification if it asks for that. */
-    private fun cardOpened(preview: GlimpsePreview) {
+    private fun cardOpened(preview: GlimpsePreview, cancelIfAutoCancel: Boolean) {
         handler.removeCallbacks(screenOff)
         offPending = false
         cardKey = null
-        if (preview.autoCancel) runCatching { cancelNotification(preview.key) }
+        if (cancelIfAutoCancel && preview.autoCancel) runCatching { cancelNotification(preview.key) }
+    }
+
+    private fun cardDismissed() {
+        cardKey = null
     }
 
     companion object {
         private const val TAG = "OrbitTouch"
+        private const val MAX_SEEN_KEYS = 200
         private const val NEAR_CM = 5f
         private const val POCKET_TIMEOUT_MS = 700L
+        private const val WAKE_DEBOUNCE_MS = 1_500L
 
         @Volatile private var current: WeakReference<GlimpseListenerService>? = null
 
-        fun onCardOpened(preview: GlimpsePreview) {
-            current?.get()?.cardOpened(preview)
+        fun onCardOpened(preview: GlimpsePreview, cancelIfAutoCancel: Boolean = true) {
+            current?.get()?.cardOpened(preview, cancelIfAutoCancel)
+        }
+
+        fun onCardDismissed() {
+            current?.get()?.cardDismissed()
         }
     }
 }

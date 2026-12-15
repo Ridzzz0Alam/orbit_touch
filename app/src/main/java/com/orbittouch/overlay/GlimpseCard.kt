@@ -118,6 +118,8 @@ class GlimpseCard(
 
     private val frame = android.widget.FrameLayout(context).apply {
         setPadding(dp(14), 0, dp(14), 0)
+        clipToPadding = false
+        clipChildren = false
         addView(root)
     }
 
@@ -142,6 +144,7 @@ class GlimpseCard(
         body.text = preview.text.orEmpty()
         body.visibility = if (preview.text.isNullOrBlank()) View.GONE else View.VISIBLE
 
+        root.animate().cancel()
         if (!attached) {
             try {
                 wm.addView(frame, params)
@@ -154,7 +157,8 @@ class GlimpseCard(
             root.translationY = -dp(24).toFloat()
             root.translationX = 0f
         }
-        root.animate().alpha(1f).translationY(0f).translationX(0f)
+        // Clear any pending detach() from a previous hide() or swipe-dismiss animation.
+        root.animate().withEndAction(null).alpha(1f).translationY(0f).translationX(0f)
             .setDuration(220).setInterpolator(DecelerateInterpolator()).start()
     }
 
@@ -213,12 +217,13 @@ class GlimpseCard(
                             hide()
                             onDismiss()
                         }
-                        else -> root.animate().translationX(0f).translationY(0f).alpha(1f)
+                        else -> root.animate().withEndAction(null).translationX(0f).translationY(0f).alpha(1f)
                             .setDuration(150).start()
                     }
                 }
                 MotionEvent.ACTION_CANCEL ->
-                    root.animate().translationX(0f).translationY(0f).alpha(1f).setDuration(150).start()
+                    root.animate().withEndAction(null).translationX(0f).translationY(0f).alpha(1f)
+                        .setDuration(150).start()
             }
             return true
         }

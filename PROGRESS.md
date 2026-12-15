@@ -4,7 +4,7 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.7.5 (versionCode 25)**, on the OnePlus 7 only (S23 Ultra still has 0.6.7).
+**Current version: 0.7.6 (versionCode 26)**, installed on both the OnePlus 7 and the S23 Ultra.
 
 ## 2026-12-15
 
@@ -32,6 +32,11 @@ Last updated: 2026-12-15. Read this first when picking the project back up, toge
   tested. Note: the real Glimpse app is also installed on the OnePlus 7 and sometimes lights the
   screen first; the card is then still shown. New README with screenshots in `docs/screenshots/`.
   Confirmed by the owner on the OnePlus 7 (loves the card), pushed.
+- 0.7.6: the owner's own fixes (menu-editor app icons, no switch-off during calls, card/unlock
+  races, tile "Off in app", skip non-launchable apps with "All apps", settings display fixes).
+  Reviewed, confirmed on both phones, pushed. Note: with "All apps" on, adb test notifications
+  (com.android.shell) no longer wake the screen. The S23 skips the preview card (it has its own);
+  turn "Show preview card" off there.
 
 ## Where we stopped (2026-12-13)
 

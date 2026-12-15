@@ -2,7 +2,7 @@ package com.orbittouch.ui
 
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +15,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilledTonalButton
@@ -39,6 +39,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -148,7 +149,7 @@ private fun GlimpseMainCard(state: SetupState, cb: GlimpseCallbacks) {
                 g.apps.isEmpty() -> "Choose at least one app below"
                 else -> "${g.apps.size} app${if (g.apps.size == 1) "" else "s"} can wake the screen"
             },
-            checked = g.enabled,
+            checked = g.enabled && state.notificationAccessOn,
             enabled = state.notificationAccessOn,
             onChange = cb.setEnabled,
         )
@@ -165,7 +166,7 @@ private fun GlimpseMainCard(state: SetupState, cb: GlimpseCallbacks) {
         }
         if (!state.accessibilityOn) {
             Text(
-                "The Orbit Touch accessibility service is off. Glimpse needs it to wake and switch off the screen.",
+                "The Orbit Touch accessibility service is off. Glimpse needs it to show the preview card and switch the screen off again.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
             )
@@ -180,7 +181,7 @@ private fun GlimpseAppsCard(g: GlimpseConfig, cb: GlimpseCallbacks) {
     val apps by produceState<List<AppItem>?>(initialValue = null) {
         value = withContext(Dispatchers.Default) { loadLaunchableApps(context) }
     }
-    val labels = apps?.associate { it.packageName to it.label }.orEmpty()
+    val labels = remember(apps) { apps?.associate { it.packageName to it.label }.orEmpty() }
 
     SectionCard(
         title = "Apps",
@@ -295,7 +296,7 @@ private fun AppChooserDialog(
                         .fillMaxWidth()
                         .padding(horizontal = 14.dp, vertical = 6.dp)
                         .clip(RoundedCornerShape(16.dp))
-                        .clickable { onAllApps(!allApps) }
+                        .toggleable(value = allApps, role = Role.Switch, onValueChange = onAllApps)
                         .padding(horizontal = 10.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -307,7 +308,7 @@ private fun AppChooserDialog(
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    Switch(checked = allApps, onCheckedChange = onAllApps)
+                    Switch(checked = allApps, onCheckedChange = null)
                 }
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 OutlinedTextField(
@@ -338,14 +339,18 @@ private fun AppChooserDialog(
                                     Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
-                                        .clickable { toggle(app.packageName, !on) }
+                                        .toggleable(
+                                            value = on,
+                                            role = Role.Checkbox,
+                                            onValueChange = { toggle(app.packageName, it) },
+                                        )
                                         .padding(horizontal = 10.dp, vertical = 6.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(14.dp),
                                 ) {
                                     EntryBadge(MenuEntry.App(app.packageName), size = 36.dp)
                                     Text(app.label, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                                    Checkbox(checked = on, onCheckedChange = { toggle(app.packageName, it) })
+                                    Checkbox(checked = on, onCheckedChange = null)
                                 }
                             }
                         }
@@ -412,7 +417,7 @@ private fun SwitchRow(
         Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(14.dp))
-            .clickable(enabled = enabled) { onChange(!checked) }
+            .toggleable(value = checked, enabled = enabled, role = Role.Switch, onValueChange = onChange)
             .padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -420,7 +425,7 @@ private fun SwitchRow(
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(hint, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = onChange, enabled = enabled)
+        Switch(checked = checked, onCheckedChange = null, enabled = enabled)
     }
 }
 
