@@ -15,6 +15,10 @@ reported "1.0".
 
 ---
 
+## 0.6.8 — 2026-12-15 (versionCode 18)
+- Changed: turning the orb off from the Quick Settings tile (or the "Show orb" switch) now hides
+  the floating volume buttons too. Turning the orb back on brings both back.
+
 ## 0.6.7 — 2026-12-13 (versionCode 17)
 - Changed back: the menu's opening and closing animation is exactly as it was in 0.6.4 again.
   You preferred the original look over the reworked animation of 0.6.5 and 0.6.6, so both of

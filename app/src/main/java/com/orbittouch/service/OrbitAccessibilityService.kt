@@ -144,7 +144,8 @@ class OrbitAccessibilityService : AccessibilityService() {
 
     private fun applyOrbVisibility() {
         orb?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByUser || hiddenForMenu)
-        volumeButtons?.setHidden(hiddenTemporarily || hiddenForLockScreen)
+        // Turning the orb off (tile or "Show orb" switch) hides the volume bar too.
+        volumeButtons?.setHidden(hiddenTemporarily || hiddenForLockScreen || hiddenByUser)
     }
 
     /** Shows or removes the floating volume buttons to match their switch in settings. */
