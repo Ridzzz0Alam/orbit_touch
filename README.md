@@ -55,6 +55,8 @@ Highlights:
 - **Recorded gestures:** draw a swipe or path once, replay it anywhere.
 - **Floating volume buttons:** an optional movable + / − bar.
 - **Glimpse:** wakes the lock screen for new notifications, with a preview card, pocket mode and quiet hours.
+- **Hide in apps:** the orb gets out of the way in apps you pick, such as games or video.
+- **Staying alive:** a warning notification if Android ever switches Orbit Touch off.
 
 ## Features
 
@@ -88,9 +90,11 @@ Highlights:
 ### Glimpse
 - When a notification arrives while the screen is off, the lock screen lights up, then switches off
   again by itself after the time you choose (0–10 s, or the phone's own timeout).
-- **Preview card:** the app, title and message on a card at the top of the lock screen. Tap it to
-  open the notification (the phone asks you to unlock first), or swipe it away. **Hide message text**
-  shows only the app name.
+- **Preview card:** a compact pill at the top of the lock screen, like Samsung's pop-up: a round app
+  icon, the sender in bold and the message on one line. Tap the arrow to read the whole message
+  (the screen then stays on for at least 8 s), tap the pill to open the notification (the phone
+  asks you to unlock first), or swipe it away. **Hide message text** shows only the app name, and
+  the Glimpse tab has a live preview of the pill.
 - **Pocket mode:** the proximity sensor is checked first, so the screen stays dark in a pocket, a bag or face down.
 - **Apps:** choose which apps may wake the screen, or switch on **All apps**.
 - **Quiet time:** quiet hours, and an option to follow Do Not Disturb.
@@ -99,20 +103,33 @@ Highlights:
 ### Show and hide
 - In the app, the orb and the volume buttons each have their own switch.
 - The **Quick Settings tile** hides or shows both together, from anywhere.
+- **Hide in apps:** pick apps in which the orb disappears while they're open and comes back when you
+  leave. "Hide the volume bar too" decides whether the + / − bar goes as well. Pulling down the
+  notification shade or typing on the keyboard doesn't bring the orb back.
+
+### Staying alive
+- If Android switches off Orbit Touch's accessibility service (after an update, a crash or a
+  battery clean-up), a notification says so, and tapping it opens the switch.
+- It also warns when the service is switched on but didn't start, and checks again after the phone
+  restarts or the app is updated. The warning can be turned off in the setup card.
 
 ## Screenshots
 
-> Taken on a OnePlus 7 (Android 12). The preview card shows a test notification sent over adb.
+> Taken on a OnePlus 7 (Android 12). Notification icons in the status bar are blurred.
 
 ### The orb and the menu
 
-| Floating orb | Ring menu | Preview card on the lock screen |
-|:---:|:---:|:---:|
-| <img src="docs/screenshots/floating-orb.png" width="230" /> | <img src="docs/screenshots/radial-menu.png" width="230" /> | <img src="docs/screenshots/lock-card.png" width="300" /> |
+| Floating orb | Ring menu |
+|:---:|:---:|
+| <img src="docs/screenshots/floating-orb.png" width="230" /> | <img src="docs/screenshots/radial-menu.png" width="230" /> |
+
+**Glimpse preview card** (the live preview on the Glimpse tab, with a sample message):
+
+<img src="docs/screenshots/preview-pill.png" width="420" alt="Glimpse preview pill: round icon, sender in bold, message on one line, arrow to expand" />
 
 ### Settings
 
-| Orb | Orb touches and appearance | Menu editor | Gestures |
+| Orb | Appearance and Hide in apps | Menu editor | Gestures |
 |:---:|:---:|:---:|:---:|
 | <img src="docs/screenshots/orb-tab.png" width="200" /> | <img src="docs/screenshots/appearance.png" width="200" /> | <img src="docs/screenshots/menu-editor.png" width="200" /> | <img src="docs/screenshots/gestures.png" width="200" /> |
 
@@ -141,88 +158,31 @@ The services run in the same process as the settings screen and share one Shared
 Every change on the settings screen is saved straight away, and the services pick it up live
 through a change listener.
 
-```mermaid
-flowchart TB
-    subgraph UI["Settings · Jetpack Compose"]
-        direction LR
-        MA["MainActivity"] --> Tabs["Tabs<br/>Orb · Menu · Gestures · Glimpse"]
-        Tabs --> Pickers["Menu editor · entry picker<br/>gesture recorder · app chooser"]
-    end
-
-    subgraph Store["Storage"]
-        direction LR
-        Prefs[("SharedPreferences<br/>OrbSettings · GlimpseSettings")]
-        Gest[("GestureStore<br/>JSON")]
-    end
-
-    subgraph Services["Services bound by the system"]
-        direction LR
-        A11y["OrbitAccessibilityService"]
-        NL["GlimpseListenerService<br/>notification listener"]
-        Tile["OrbTileService<br/>Quick Settings tile"]
-    end
-
-    subgraph Overlays["Overlays · classic Views"]
-        direction LR
-        Orb["FloatingOrb"]
-        Menu["MenuPanel + RadialLayout"]
-        Vol["VolumeButtons"]
-        Card["GlimpseCard"]
-    end
-
-    UI -->|"saves settings"| Store
-    Tile -->|"hide / show all"| Prefs
-    Prefs -->|"change listener"| A11y
-    A11y --> Overlays
-    A11y -->|"performGlobalAction · dispatchGesture"| Sys["Android system"]
-    NL -->|"wake · card · switch off"| A11y
-    NL -->|"WakeActivity turns the screen on"| Sys
-```
+<img src="docs/diagrams/architecture.png" alt="Architecture: settings screen, storage, services, overlays and Android" width="100%" />
 
 ## How it works
 
+The diagrams are drawn in [Excalidraw](https://excalidraw.com) style. Each one has an editable
+`.excalidraw` file next to it in [`docs/diagrams`](docs/diagrams): open it at excalidraw.com to change it.
+
 ### A tap on the orb
 
-```mermaid
-sequenceDiagram
-    actor U as User
-    participant O as FloatingOrb
-    participant S as OrbitAccessibilityService
-    participant M as MenuPanel
-    participant R as ActionRunner
-
-    U->>O: single tap
-    O->>S: onSingleTap (waits for a possible double tap)
-    S->>M: show() next to the orb
-    U->>M: taps "Screenshot"
-    M->>S: handleEntry(Screenshot)
-    S->>O: hide (so it's not in the picture)
-    S->>R: performGlobalAction(TAKE_SCREENSHOT)
-    S->>O: show again
-```
+<img src="docs/diagrams/tap-on-the-orb.png" alt="Sequence of a tap on the orb that takes a screenshot" width="100%" />
 
 ### Glimpse: a notification arrives
 
-```mermaid
-sequenceDiagram
-    participant N as Another app
-    participant L as GlimpseListenerService
-    participant P as Proximity sensor
-    participant W as WakeActivity
-    participant S as OrbitAccessibilityService
-
-    N->>L: onNotificationPosted
-    L->>L: chosen app? not silent, ongoing or an update?<br/>not quiet hours or Do Not Disturb? screen off?
-    L->>P: pocket mode: one reading, then the sensor is off again
-    P-->>L: far (not covered)
-    L->>W: start (setTurnScreenOn + setShowWhenLocked)
-    W-->>W: screen on, closes itself
-    L->>S: showGlimpseCard(app, title, text)
-    Note over L,S: after the screen-on time, if still locked:<br/>performGlobalAction(LOCK_SCREEN) switches the screen off
-```
+<img src="docs/diagrams/glimpse-flow.png" alt="Glimpse flow: rules, pocket mode, WakeActivity, preview card, screen off" width="100%" />
 
 Glimpse doesn't use a wake lock. Android's supported way to light the screen is an activity that
 asks to turn the screen on, so `WakeActivity` does that and closes itself straight away.
+
+### Hide in apps
+
+<img src="docs/diagrams/hide-in-apps.png" alt="Hide in apps decision flow" width="100%" />
+
+### Staying alive
+
+<img src="docs/diagrams/staying-alive.png" alt="Watchdog: what triggers a check and what it does" width="100%" />
 
 ## Project structure
 
@@ -232,7 +192,8 @@ app/src/main/java/com/orbittouch/
 ├── WakeActivity.kt              # invisible screen that lights the lock screen for Glimpse
 ├── service/
 │   ├── OrbitAccessibilityService.kt   # draws the overlays, runs actions, hides on the lock screen
-│   ├── GlimpseListenerService.kt      # notification listener: wake rules, pocket mode, card
+│   ├── GlimpseListenerService.kt      # notification listener: wake rules, pocket mode, card, watchdog trigger
+│   ├── BootReceiver.kt                # checks the service after a restart or an update
 │   └── OrbTileService.kt              # Quick Settings tile
 ├── overlay/
 │   ├── FloatingOrb.kt           # drag, edge snap, fade, tap / double tap / long press
@@ -249,7 +210,8 @@ app/src/main/java/com/orbittouch/
 │   ├── OrbSettings.kt           # orb, menu, tap and tile settings
 │   ├── GlimpseSettings.kt       # Glimpse settings
 │   ├── GestureStore.kt          # recorded gestures as JSON
-│   └── SetupChecks.kt           # permission checks and shortcuts to system settings
+│   ├── SetupChecks.kt           # permission checks and shortcuts to system settings
+│   └── Watchdog.kt              # warns when the accessibility service is off or not running
 └── ui/                          # Compose: settings tabs, menu editor, pickers, gesture recorder, Glimpse tab
 ```
 
@@ -282,10 +244,12 @@ The app's setup card walks through these:
 4. Optional: allow **Modify system settings**, needed only for the Rotation lock button.
 5. Optional: add the **Orbit Touch** tile in Quick Settings.
 6. For Glimpse: on the Glimpse tab, tap **Open notification access** and turn on **Orbit Touch Glimpse**.
+7. **Android 13+:** tap **Allow** on the Notifications step, so the "Orbit Touch is off" warning can appear.
 
 Phone-specific extras:
 - **Samsung:** Battery → Background usage limits → Never sleeping apps → add Orbit Touch.
-- **OnePlus:** App info → Battery → Don't optimize, and lock the app in Recents.
+- **OnePlus:** App info → Battery → Don't optimize, allow auto-launch (so the check after a restart
+  can run), and lock the app in Recents.
 - From a PC: `adb shell dumpsys deviceidle whitelist +com.orbittouch`
 
 ## Permissions
@@ -296,6 +260,8 @@ Phone-specific extras:
 | Notification access | Glimpse: know when a notification arrives and show it on the preview card |
 | `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS` | Show the system dialog that removes battery limits |
 | `WRITE_SETTINGS` | Only for the Rotation lock button (granted by you on a system page) |
+| `POST_NOTIFICATIONS` | The warning when Orbit Touch stops (asked once on Android 13+) |
+| `RECEIVE_BOOT_COMPLETED` | Check once after a restart that the service came back |
 | `SEC_EYECOMFORT_BROADCAST` | Samsung only: open the Eye comfort shield page |
 
 The app has **no internet permission**.
@@ -304,16 +270,16 @@ The app has **no internet permission**.
 
 - No polling loops and no wake locks: everything reacts to events (a touch, a notification, the screen turning on or off).
 - Pocket mode switches the proximity sensor on for less than a second when a notification arrives, then off again.
-- The accessibility service doesn't read screen content.
+- The accessibility service doesn't read screen content. Hide in apps only looks at which app is in front.
+- The watchdog only reacts to events (the setting changing, a restart, an update); it never checks on a timer.
 - Notifications are used only to decide whether to wake the screen and to show them on the card.
   Nothing is saved or sent anywhere.
 
 ## Limitations and roadmap
 
+- [x] Hide the orb in chosen apps, for example games
+- [x] Warning notification if Android turns the accessibility service off, plus a check after a restart
 - [ ] Multi-finger gestures such as pinch (recorded gestures are one finger only)
-- [ ] Hide the orb in chosen apps, for example games
-- [ ] Watchdog notification if Android turns the accessibility service off, plus a check after reboot
-- [ ] Guide screen for Samsung and OnePlus battery settings
 - [ ] Wi-Fi, Bluetooth, Mobile data and Location open the system switch, because Android doesn't
       let apps flip them directly
 
