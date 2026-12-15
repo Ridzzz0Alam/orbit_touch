@@ -19,12 +19,12 @@ reported "1.0".
 ## Next version (not numbered yet) — changes since 0.6.7
 These changes are already on the phone. They get the version number 0.6.8 when the day's work is done.
 
-- New: **Glimpse screen wake** — lights up your lock screen when notifications arrive from your chosen apps (or all apps), with quiet hours, Do Not Disturb support, and pocket mode so the screen stays off in your pocket or bag.
-- New: **Lock-screen notification pill** — shows a compact pop-up pill at the top of the lock screen. Tap the arrow to read the full message, tap the pill to open the app, or swipe away. Includes a privacy toggle to hide message text and a live preview in settings.
-- New: **Hide in apps** — automatically hides the floating orb (and optionally the volume bar) while full-screen apps like games or videos are open, then brings it back when you leave.
-- New: **Stop alerts** — sends a notification with a quick shortcut if Android turns Orbit Touch off after an update or battery clean-up.
-- Improved: **Cleaner, safer settings** — asks before resetting your orb, menu, or deleting gestures; folds away extra Glimpse options while off; adds an "All apps" badge and this "What's new" screen.
-- Fixed: **Smoother & more reliable** — faster app icon loading, accurate Quick Settings tile status, and no screen shut-off during phone calls.
+- New: **Glimpse screen wake.** Lights up your lock screen when notifications arrive from your chosen apps (or all apps), with quiet hours, Do Not Disturb support, and pocket mode so the screen stays off in your pocket or bag.
+- New: **Lock-screen notification pill.** Shows a compact pop-up pill at the top of the lock screen. Tap the arrow to read the full message, tap the pill to open the app, or swipe away. Includes a privacy toggle to hide message text and a live preview in settings.
+- New: **Hide in apps.** Automatically hides the floating orb (and optionally the volume bar) while full-screen apps like games or videos are open, then brings it back when you leave.
+- New: **Stop alerts.** Sends a notification with a quick shortcut if Android turns Orbit Touch off after an update or battery clean-up.
+- Improved: **Cleaner, safer settings.** Asks before resetting your orb, menu, or deleting gestures, folds away extra Glimpse options while off, and adds an "All apps" badge along with this "What's new" screen.
+- Fixed: **Smoother & more reliable.** Faster app icon loading, accurate Quick Settings tile status, and no screen shut-off during phone calls.
 
 ## 0.6.7 — 2026-12-13 (versionCode 17)
 - Changed back: the menu's opening and closing animation is exactly as it was in 0.6.4 again.

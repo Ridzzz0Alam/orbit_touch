@@ -432,7 +432,7 @@ private fun EarlierVersionRow(section: ReleaseSection) {
                                 buildString {
                                     if (item.title != null) {
                                         append(item.title)
-                                        append(" — ")
+                                        append(". ")
                                     }
                                     append(item.body)
                                 },
