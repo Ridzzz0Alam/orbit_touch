@@ -120,3 +120,4 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
   `KEY_HIDE_VOLUME_IN_APPS`; the service hides on `TYPE_WINDOW_STATE_CHANGED` of a chosen app,
   ignoring System UI, `android` and the current keyboard; the row in the Appearance card reuses
   Glimpse's `AppChooserDialog` (`showAllApps = false`), the layout the owner chose.
+  The orb remembers where it was dropped (edge + height, 2026-12-18, like the volume bar).
