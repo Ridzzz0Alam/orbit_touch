@@ -16,6 +16,9 @@ reported "1.0".
 
 ---
 
+## Next version (not numbered yet)
+- Improved: **The orb stays where you put it.** It remembers which side and how high you last left it, and comes back to that spot after a restart, a phone reboot or an app update, just like the volume bar already did.
+
 ## 0.6.8 — 2026-12-15 (versionCode 32)
 - New: **Glimpse screen wake.** Lights up your lock screen when notifications arrive from your chosen apps (or all apps), with quiet hours, Do Not Disturb support, and pocket mode so the screen stays off in your pocket or bag.
 - New: **Lock-screen notification pill.** Shows a compact pop-up pill at the top of the lock screen. Tap the arrow to read the full message, tap the pill to open the app, or swipe away. Includes a privacy toggle to hide message text and a live preview in settings.

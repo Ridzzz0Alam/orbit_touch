@@ -46,6 +46,11 @@ class FloatingOrb(
     private val onSingleTap: () -> Unit,
     private val onDoubleTap: () -> Unit,
     private val onLongPress: () -> Unit,
+    /** Where it starts: right edge or not, and its top in pixels (-1 = default spot). */
+    private val startOnRight: Boolean = false,
+    private val initialY: Int = -1,
+    /** Called once after the user drops the orb: which edge it snapped to and its top in pixels. */
+    private val onMoved: (onRight: Boolean, y: Int) -> Unit = { _, _ -> },
 ) {
     private val density = context.resources.displayMetrics.density
     private fun dp(value: Int): Int = (value * density).roundToInt()
@@ -85,7 +90,7 @@ class FloatingOrb(
         layoutInDisplayCutoutMode =
             WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
         x = edgeMargin
-        y = dp(320)
+        y = if (initialY >= 0) initialY else dp(320)
     }
 
     private var snapAnimator: ValueAnimator? = null
@@ -110,9 +115,13 @@ class FloatingOrb(
     fun show() {
         if (isShowing) return
         view.setOnTouchListener { v, event -> handleTouch(v, event) }
+        // Place it before adding: right after addView the view is not attached yet,
+        // so updateViewLayout would be skipped.
+        val area = usableArea()
+        params.x = if (startOnRight) area.right - edgeMargin else area.left + edgeMargin
+        params.y = params.y.coerceIn(area.top, maxOf(area.top, area.bottom))
         windowManager.addView(view, params)
         isShowing = true
-        clampToScreen()
         scheduleFade()
     }
 
@@ -225,7 +234,7 @@ class FloatingOrb(
                 v.scaleY = 1f
                 when {
                     longPressFired -> Unit
-                    dragging -> snapToEdge(animate = true)
+                    dragging -> onMoved(snapToEdge(animate = true), params.y)
                     else -> {
                         v.performClick()
                         onTapUp(event.eventTime)
@@ -238,7 +247,7 @@ class FloatingOrb(
                 handler.removeCallbacks(longPressRunnable)
                 v.scaleX = 1f
                 v.scaleY = 1f
-                if (dragging) snapToEdge(animate = true)
+                if (dragging) onMoved(snapToEdge(animate = true), params.y)
                 scheduleFade()
             }
         }
@@ -284,19 +293,17 @@ class FloatingOrb(
         updateLayout()
     }
 
-    private fun snapToEdge(animate: Boolean) {
+    /** Moves the orb to the nearer side edge; returns true if that is the right edge. */
+    private fun snapToEdge(animate: Boolean): Boolean {
         val area = usableArea()
         val screenWidth = area.right + size
-        val target = if (params.x + size / 2 < screenWidth / 2) {
-            area.left + edgeMargin
-        } else {
-            area.right - edgeMargin
-        }
+        val onRight = params.x + size / 2 >= screenWidth / 2
+        val target = if (onRight) area.right - edgeMargin else area.left + edgeMargin
         snapAnimator?.cancel()
         if (!animate) {
             params.x = target
             updateLayout()
-            return
+            return onRight
         }
         snapAnimator = ValueAnimator.ofInt(params.x, target).apply {
             duration = 260
@@ -307,6 +314,7 @@ class FloatingOrb(
             }
             start()
         }
+        return onRight
     }
 
     private fun updateLayout() {

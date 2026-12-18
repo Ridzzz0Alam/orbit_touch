@@ -56,6 +56,8 @@ object OrbSettings {
     private const val KEY_MENU_RADIAL = "menu_radial"
     private const val KEY_VOLUME_ON_RIGHT = "volume_buttons_on_right"
     private const val KEY_VOLUME_Y = "volume_buttons_y"
+    private const val KEY_ORB_ON_RIGHT = "orb_on_right"
+    private const val KEY_ORB_Y = "orb_y"
 
     const val MIN_MENU_ITEMS = 1
     const val MAX_MENU_ITEMS = 12
@@ -189,6 +191,19 @@ object OrbSettings {
         prefs(context).edit {
             putBoolean(KEY_VOLUME_ON_RIGHT, onRight)
             putInt(KEY_VOLUME_Y, y)
+        }
+    }
+
+    /** Where the orb was last dropped: right edge or not, and its top in pixels (-1 = never moved). */
+    fun orbPosition(context: Context): Pair<Boolean, Int> {
+        val p = prefs(context)
+        return p.getBoolean(KEY_ORB_ON_RIGHT, false) to p.getInt(KEY_ORB_Y, -1)
+    }
+
+    fun setOrbPosition(context: Context, onRight: Boolean, y: Int) {
+        prefs(context).edit {
+            putBoolean(KEY_ORB_ON_RIGHT, onRight)
+            putInt(KEY_ORB_Y, y)
         }
     }
 

@@ -126,6 +126,7 @@ class OrbitAccessibilityService : AccessibilityService() {
                 }
             },
         )
+        val (orbOnRight, orbY) = OrbSettings.orbPosition(this)
         orb = FloatingOrb(
             this,
             wm,
@@ -133,6 +134,9 @@ class OrbitAccessibilityService : AccessibilityService() {
             onSingleTap = { handleEntry(config.singleTap, fromMenu = false) },
             onDoubleTap = { handleEntry(config.doubleTap, fromMenu = false) },
             onLongPress = { handleEntry(config.longPress, fromMenu = false) },
+            startOnRight = orbOnRight,
+            initialY = orbY,
+            onMoved = { right, newY -> OrbSettings.setOrbPosition(this, right, newY) },
         ).also { it.show() }
 
         val filter = IntentFilter().apply {
