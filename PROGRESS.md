@@ -4,15 +4,15 @@ Last updated: 2026-12-18. Read this first when picking the project back up, toge
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.6.8 (versionCode 32)**, released 2026-12-15 at the end of the day, on both phones. New changes go under "Next version" in CHANGELOG.md until the owner says that's all for the day.
+**Current version: 0.6.9 (versionCode 33)**, released 2026-12-18 at the end of the day, on both phones. New changes go under "Next version" in CHANGELOG.md until the owner says that's all for the day.
 
-## 2026-12-18 — orb remembers its position (not numbered yet)
+## 2026-12-18 — released as 0.6.9
 
 - The orb now saves which edge it snapped to and its height when dropped (`KEY_ORB_ON_RIGHT` /
   `KEY_ORB_Y` in `OrbSettings`, `onMoved` in `FloatingOrb`, same pattern as the volume bar) and
   starts there when the service connects. Tested by the owner on the OnePlus 7, pushed (`249e1f9`),
-  installed on both phones (the S23 reconnected by itself). Listed under "Next version" in
-  CHANGELOG.md; the version is still 0.6.8.
+  installed on both phones (the S23 reconnected by itself). Released as 0.6.9 (versionCode 33)
+  when the owner said "that's all for today".
 - Ideas offered to the owner, none chosen yet: backup/restore of settings and gestures
   (recommended), edge peek, move above the keyboard, per-app tap actions, swipe on the orb, menu
   folders, more built-in actions, Glimpse per-app screen-on time / keyword filter / repeat reminder.

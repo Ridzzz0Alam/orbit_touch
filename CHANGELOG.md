@@ -16,7 +16,7 @@ reported "1.0".
 
 ---
 
-## Next version (not numbered yet)
+## 0.6.9 — 2026-12-18 (versionCode 33)
 - Improved: **The orb stays where you put it.** It remembers which side and how high you last left it, and comes back to that spot after a restart, a phone reboot or an app update, just like the volume bar already did.
 
 ## 0.6.8 — 2026-12-15 (versionCode 32)
