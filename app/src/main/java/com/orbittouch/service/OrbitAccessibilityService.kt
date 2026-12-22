@@ -42,6 +42,8 @@ class OrbitAccessibilityService : AccessibilityService() {
     private var volumeButtons: VolumeButtons? = null
     private var glimpseCard: GlimpseCard? = null
     private lateinit var config: OrbConfig
+    private var notificationsTitle: String? = null
+    private var quickSettingsTitle: String? = null
 
     // The orb is hidden if any reason applies.
     private var hiddenTemporarily = false // screenshot or gesture playback in progress
@@ -49,7 +51,8 @@ class OrbitAccessibilityService : AccessibilityService() {
     private var hiddenByUser = false // orb switched off in the app, or everything hidden by the tile
     private var hiddenByTile = false
     private var hiddenForMenu = false
-    private var systemUiInFront = false // last window that came to the front belongs to System UI
+    private var shadeOpen = false // the notification shade or Quick Settings is pulled down
+    private var openPanel: OrbAction? = null // which of the two it shows; null if unknown
     private var hiddenInApp = false // an app chosen under "Hide in apps" is in front
     private var frontApp: String? = null // last real app that came to the front
 
@@ -79,6 +82,7 @@ class OrbitAccessibilityService : AccessibilityService() {
                 Intent.ACTION_SCREEN_OFF -> {
                     glimpseCard?.hide(animate = false)
                     menu?.dismiss()
+                    setShadeClosed()
                     setLockScreenHidden(true)
                 }
                 // Screen on without a keyguard (e.g. no lock set, or still within the lock timeout).
@@ -96,6 +100,7 @@ class OrbitAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         config = OrbSettings.load(this)
+        readPanelTitles()
         runner = ActionRunner(this).also { it.start() }
         current = WeakReference(this)
         Watchdog.clear(this) // running again: drop any "Orbit Touch is off" warning
@@ -258,14 +263,15 @@ class OrbitAccessibilityService : AccessibilityService() {
                 }, 250)
             }
 
-            // Samsung ignores "open notifications" while Quick Settings is pulled down (and
-            // vice versa), so close the system panel first, then open the one asked for.
-            systemUiInFront && (action == OrbAction.NOTIFICATIONS || action == OrbAction.QUICK_SETTINGS) -> {
+            shadeOpen && (action == OrbAction.NOTIFICATIONS || action == OrbAction.QUICK_SETTINGS) -> {
                 panel.dismiss(animate = true)
-                Log.d(TAG, "System panel open: closing it before ${action.name}")
+                // Tapping the panel that is already open closes it.
+                val switchPanel = openPanel != null && openPanel != action
+                Log.d(TAG, "${action.name} tapped with $openPanel open: ${if (switchPanel) "switching" else "closing"}")
                 performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-                // Wait for the panel to finish closing; a request sent mid-animation is ignored.
-                handler.postDelayed({ perform(entry) }, 600)
+                // Samsung ignores "open notifications" while Quick Settings is pulled down (and vice
+                // versa), and a request sent mid-animation is ignored, so wait for it to close first.
+                if (switchPanel) handler.postDelayed({ perform(entry) }, 600)
             }
 
             else -> {
@@ -311,26 +317,64 @@ class OrbitAccessibilityService : AccessibilityService() {
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
+        readPanelTitles() // the language may have changed
         menu?.dismiss()
         orb?.onScreenChanged()
         volumeButtons?.onScreenChanged()
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
-        // Remember whether System UI (notification shade / Quick Settings) is in front. Our own
-        // overlays also send events; they say nothing about what is underneath, so skip them.
+        // Our own overlays also send events; they say nothing about what is underneath, so skip them.
         val pkg = event?.packageName?.toString()
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != null && pkg != packageName) {
-            systemUiInFront = pkg == SYSTEM_UI
+            if (pkg == SYSTEM_UI) trackShade(event)
             // The shade, system dialogs and the keyboard sit on top of an app without leaving it,
             // so they don't change "Hide in apps"; any real app (or the home screen) does.
             if (pkg != SYSTEM_UI && pkg != ANDROID && pkg != currentKeyboard()) {
+                setShadeClosed()
                 frontApp = pkg
                 updateHiddenInApp()
             }
         }
         // Backup for a missed USER_PRESENT: any window change after unlocking brings the orb back.
         if (hiddenForLockScreen && !isKeyguardLocked()) setLockScreenHidden(false)
+    }
+
+    /** Keeps [shadeOpen] and [openPanel] right, also when the panel is opened or closed by hand. */
+    private fun trackShade(event: AccessibilityEvent) {
+        // The volume pop-up, power menu etc. are System UI too, but have their own dialog classes.
+        if (event.className?.startsWith("android.") != true) return
+        // Closing the shade sends one last event, after the app underneath is back in front.
+        if (event.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_DISAPPEARED != 0) {
+            setShadeClosed()
+            return
+        }
+        shadeOpen = true
+        when (event.text.firstOrNull()?.toString()) {
+            null -> Unit
+            notificationsTitle -> openPanel = OrbAction.NOTIFICATIONS
+            quickSettingsTitle -> openPanel = OrbAction.QUICK_SETTINGS
+        }
+    }
+
+    private fun setShadeClosed() {
+        shadeOpen = false
+        openPanel = null
+    }
+
+    private fun readPanelTitles() {
+        notificationsTitle = systemUiString("accessibility_desc_notification_shade")
+        quickSettingsTitle = systemUiString("accessibility_desc_quick_settings")
+        Log.d(TAG, "Panel titles: $notificationsTitle / $quickSettingsTitle")
+    }
+
+    /** System UI's own name for a panel, in the phone's language. Null if this phone lacks it. */
+    private fun systemUiString(name: String): String? = try {
+        val res = packageManager.getResourcesForApplication(SYSTEM_UI)
+        res.getIdentifier(name, "string", SYSTEM_UI).takeIf { it != 0 }?.let(res::getString)
+    } catch (e: Exception) {
+        Log.w(TAG, "No System UI text $name", e)
+        null
     }
 
     /** Hides the orb (and, if chosen, the volume bar) while an app from "Hide in apps" is in front. */

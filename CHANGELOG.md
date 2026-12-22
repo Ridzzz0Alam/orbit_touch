@@ -16,6 +16,9 @@ reported "1.0".
 
 ---
 
+## Next version (not numbered yet)
+- New: **Tap again to close.** Tapping Notifications or Control Center while that panel is already open now closes it. Tapping the other one still switches between them.
+
 ## 0.6.9 — 2026-12-18 (versionCode 33)
 - Improved: **The orb stays where you put it.** It remembers which side and how high you last left it, and comes back to that spot after a restart, a phone reboot or an app update, just like the volume bar already did.
 
