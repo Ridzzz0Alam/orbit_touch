@@ -1,10 +1,23 @@
 # Orbit Touch — progress log
 
-Last updated: 2026-12-18. Read this first when picking the project back up, together with
+Last updated: 2026-12-22. Read this first when picking the project back up, together with
 `CLAUDE.md` / `AGENTS.md` (rules for agents), `README.md` (overview) and `CHANGELOG.md`
 (every update with its version).
 
-**Current version: 0.6.9 (versionCode 33)**, released 2026-12-18 at the end of the day, on both phones. New changes go under "Next version" in CHANGELOG.md until the owner says that's all for the day.
+**Current version: 0.7.0 (versionCode 34)**, released 2026-12-22 at the end of the day, APK on GitHub Releases. Not on the S23 yet. New changes go under "Next version" in CHANGELOG.md until the owner says that's all for the day.
+
+## 2026-12-22 — released as 0.7.0
+
+- Tapping Notifications / Control Center while that panel is open closes it; the other button
+  switches (`ef2d3cf`).
+- Fixes from a review the owner supplied (`dc5d186`): lock screen and other System UI windows no
+  longer count as an open panel, a pending panel switch can be cancelled, the orb and volume bar
+  keep their edge and height through rotation and avoid side insets in landscape, tapping mid-snap
+  no longer strands them, drops no longer reload the settings.
+- Confirmed by the owner on the OnePlus 7. **Not tried on the S23 yet**: it advertised wireless
+  debugging but refused connections (VPN?), so the owner installs the APK there by hand. Check that
+  Samsung's panels close and switch there.
+- Pinch / multi-finger gestures are still the only open item before 1.0.0.
 
 ## 2026-12-18 — released as 0.6.9
 

@@ -15,11 +15,11 @@
 - **Commit and push after every completed phase** (see Roadmap), once the build passes and the owner
   has confirmed the phase's checks on the phone. Never force-push.
 - **The version changes only when the owner says so** (owner's rule, 2026-12-15): when they say
-  "that's all for today" or ask for a new version. Until then keep `versionName` as it is (0.6.9 now)
+  "that's all for today" or ask for a new version. Until then keep `versionName` as it is (0.7.0 now)
   and don't touch `versionCode`; add every change, in plain words, under "Next version (not numbered
   yet)" at the top of `CHANGELOG.md`. Commits and pushes in between don't change the version.
   When the owner says so: `versionName` goes one step of the last digit (0.6.9 → 0.7.0, then 0.7.0 →
-  0.7.1), `versionCode` +1 (it is 33 and only ever goes up, so it may be ahead of the name), and
+  0.7.1), `versionCode` +1 (it is 34 and only ever goes up, so it may be ahead of the name), and
   the "Next version" section is renamed to that version with the date. The changelog is shown inside the app
   (What's new, bundled as an asset at build time), so write entries for the owner, not for developers.
 - Never commit `local.properties`, `build/`, `.gradle/`, APKs, keystores or secrets.
@@ -120,4 +120,7 @@ adb logcat -d -s OrbitTouch:* AndroidRuntime:E
   `KEY_HIDE_VOLUME_IN_APPS`; the service hides on `TYPE_WINDOW_STATE_CHANGED` of a chosen app,
   ignoring System UI, `android` and the current keyboard; the row in the Appearance card reuses
   Glimpse's `AppChooserDialog` (`showAllApps = false`), the layout the owner chose.
-  The orb remembers where it was dropped (edge + height, 2026-12-18, like the volume bar).
+  The orb remembers where it was dropped (edge + height, 2026-12-18, like the volume bar);
+  rotating keeps that edge and height for both (2026-12-22).
+- **Notifications / Control Center toggle** (extra, 2026-12-22): tapping the open panel's button again
+  closes it, the other one switches (`trackShade` / `openPanelSoon` in the service).
