@@ -14,6 +14,7 @@ import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.WindowManager
@@ -53,11 +54,16 @@ class OrbitAccessibilityService : AccessibilityService() {
     private var hiddenForMenu = false
     private var shadeOpen = false // the notification shade or Quick Settings is pulled down
     private var openPanel: OrbAction? = null // which of the two it shows; null if unknown
+    private var panelTitlesWork = false // this phone's events carry the panel names we looked up
+    private var panelRequestedAt = 0L // when the orb last asked for a panel
+    private var panelDismissedAt = 0L // when the orb last closed one
+    private var pendingPanel: Runnable? = null // a panel about to be opened
     private var hiddenInApp = false // an app chosen under "Hide in apps" is in front
     private var frontApp: String? = null // last real app that came to the front
 
     /** Reacts to changes from the settings screen or the Quick Settings tile, immediately. */
     private val settingsListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key in OrbSettings.POSITION_KEYS) return@OnSharedPreferenceChangeListener
         config = OrbSettings.load(this)
         when (key) {
             OrbSettings.KEY_ORB_ENABLED, OrbSettings.KEY_HIDDEN_BY_TILE -> {
@@ -82,6 +88,7 @@ class OrbitAccessibilityService : AccessibilityService() {
                 Intent.ACTION_SCREEN_OFF -> {
                     glimpseCard?.hide(animate = false)
                     menu?.dismiss()
+                    cancelPendingPanel()
                     setShadeClosed()
                     setLockScreenHidden(true)
                 }
@@ -178,7 +185,10 @@ class OrbitAccessibilityService : AccessibilityService() {
 
     private fun setLockScreenHidden(hidden: Boolean) {
         hiddenForLockScreen = hidden
-        if (!hidden) glimpseCard?.hide()
+        if (!hidden) {
+            glimpseCard?.hide()
+            setShadeClosed() // unlocking always lands on an app or the home screen
+        }
         applyOrbVisibility()
     }
 
@@ -263,15 +273,19 @@ class OrbitAccessibilityService : AccessibilityService() {
                 }, 250)
             }
 
-            shadeOpen && (action == OrbAction.NOTIFICATIONS || action == OrbAction.QUICK_SETTINGS) -> {
+            action == OrbAction.NOTIFICATIONS || action == OrbAction.QUICK_SETTINGS -> {
                 panel.dismiss(animate = true)
-                // Tapping the panel that is already open closes it.
-                val switchPanel = openPanel != null && openPanel != action
-                Log.d(TAG, "${action.name} tapped with $openPanel open: ${if (switchPanel) "switching" else "closing"}")
-                performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-                // Samsung ignores "open notifications" while Quick Settings is pulled down (and vice
-                // versa), and a request sent mid-animation is ignored, so wait for it to close first.
-                if (switchPanel) handler.postDelayed({ perform(entry) }, 600)
+                cancelPendingPanel()
+                if (shadeOpen) {
+                    // Tapping the panel that is already open closes it.
+                    val switchPanel = openPanel != null && openPanel != action
+                    Log.d(TAG, "${action.name} tapped with $openPanel open: ${if (switchPanel) "switching" else "closing"}")
+                    performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+                    panelDismissedAt = SystemClock.uptimeMillis()
+                    setShadeClosed()
+                    if (!switchPanel) return
+                }
+                openPanelSoon(entry, action)
             }
 
             else -> {
@@ -280,6 +294,28 @@ class OrbitAccessibilityService : AccessibilityService() {
                 handler.postDelayed({ perform(entry) }, 140)
             }
         }
+    }
+
+    /**
+     * Opens a panel once any panel the orb just closed is gone: Samsung ignores "open
+     * notifications" while Quick Settings is pulled down (and vice versa), and a request sent
+     * mid-animation is ignored.
+     */
+    private fun openPanelSoon(entry: MenuEntry, action: OrbAction) {
+        val open = Runnable {
+            pendingPanel = null
+            panelRequestedAt = SystemClock.uptimeMillis()
+            openPanel = action
+            perform(entry)
+        }
+        pendingPanel = open
+        val sinceDismiss = SystemClock.uptimeMillis() - panelDismissedAt
+        handler.postDelayed(open, maxOf(140L, PANEL_CLOSE_MS - sinceDismiss))
+    }
+
+    private fun cancelPendingPanel() {
+        pendingPanel?.let(handler::removeCallbacks)
+        pendingPanel = null
     }
 
     /** Tapped the Glimpse card: open the notification. On the lock screen Android asks to unlock first. */
@@ -324,6 +360,8 @@ class OrbitAccessibilityService : AccessibilityService() {
     }
 
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
+        // Backup for a missed USER_PRESENT: any window change after unlocking brings the orb back.
+        if (hiddenForLockScreen && !isKeyguardLocked()) setLockScreenHidden(false)
         // Our own overlays also send events; they say nothing about what is underneath, so skip them.
         val pkg = event?.packageName?.toString()
         if (event?.eventType == AccessibilityEvent.TYPE_WINDOW_STATE_CHANGED && pkg != null && pkg != packageName) {
@@ -336,25 +374,35 @@ class OrbitAccessibilityService : AccessibilityService() {
                 updateHiddenInApp()
             }
         }
-        // Backup for a missed USER_PRESENT: any window change after unlocking brings the orb back.
-        if (hiddenForLockScreen && !isKeyguardLocked()) setLockScreenHidden(false)
     }
 
     /** Keeps [shadeOpen] and [openPanel] right, also when the panel is opened or closed by hand. */
     private fun trackShade(event: AccessibilityEvent) {
         // The volume pop-up, power menu etc. are System UI too, but have their own dialog classes.
         if (event.className?.startsWith("android.") != true) return
+        // The lock screen lives in the same window as the shade.
+        if (isKeyguardLocked()) return
         // Closing the shade sends one last event, after the app underneath is back in front.
         if (event.contentChangeTypes and AccessibilityEvent.CONTENT_CHANGE_TYPE_PANE_DISAPPEARED != 0) {
-            setShadeClosed()
+            // Right after a switch it can still be about the previous panel.
+            if (SystemClock.uptimeMillis() - panelRequestedAt > 400) setShadeClosed()
             return
         }
-        shadeOpen = true
-        when (event.text.firstOrNull()?.toString()) {
-            null -> Unit
-            notificationsTitle -> openPanel = OrbAction.NOTIFICATIONS
-            quickSettingsTitle -> openPanel = OrbAction.QUICK_SETTINGS
+        val title = event.text.firstOrNull()?.toString()
+        val named = when {
+            title == null -> null
+            title == notificationsTitle -> OrbAction.NOTIFICATIONS
+            title == quickSettingsTitle -> OrbAction.QUICK_SETTINGS
+            else -> null
         }
+        if (named != null) {
+            panelTitlesWork = true
+            openPanel = named
+        } else if (panelTitlesWork) {
+            return // Something else of System UI's, e.g. the screenshot bar or a heads-up banner.
+        }
+        // A phone that names its panels differently: trust what the orb last asked for.
+        shadeOpen = true
     }
 
     private fun setShadeClosed() {
@@ -428,6 +476,9 @@ class OrbitAccessibilityService : AccessibilityService() {
         private const val TAG = "OrbitTouch"
         private const val SYSTEM_UI = "com.android.systemui"
         private const val ANDROID = "android"
+
+        /** How long a panel takes to slide away. */
+        private const val PANEL_CLOSE_MS = 600L
 
         /** The running service, if any. Used by Glimpse to switch the screen off again. */
         @Volatile private var current: WeakReference<OrbitAccessibilityService>? = null

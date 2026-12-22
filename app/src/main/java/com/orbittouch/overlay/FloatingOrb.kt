@@ -94,6 +94,12 @@ class FloatingOrb(
     }
 
     private var snapAnimator: ValueAnimator? = null
+
+    // Where the user last put it. Only a drag changes these, so rotating the phone and back
+    // returns it to the same edge and height.
+    private var onRight = startOnRight
+    private var homeY = params.y
+
     private val fadeRunnable = Runnable {
         view.animate().alpha(config.idleAlpha).setDuration(250).start()
     }
@@ -118,7 +124,7 @@ class FloatingOrb(
         // Place it before adding: right after addView the view is not attached yet,
         // so updateViewLayout would be skipped.
         val area = usableArea()
-        params.x = if (startOnRight) area.right - edgeMargin else area.left + edgeMargin
+        params.x = edgeX(area)
         params.y = params.y.coerceIn(area.top, maxOf(area.top, area.bottom))
         windowManager.addView(view, params)
         isShowing = true
@@ -159,6 +165,7 @@ class FloatingOrb(
             val newSize = dp(newConfig.sizeDp)
             params.x += (size - newSize) / 2
             params.y += (size - newSize) / 2
+            homeY += (size - newSize) / 2
             size = newSize
             params.width = newSize
             params.height = newSize
@@ -176,6 +183,7 @@ class FloatingOrb(
     /** Call after rotation / screen size change. */
     fun onScreenChanged() {
         if (!isShowing) return
+        params.y = homeY
         clampToScreen()
         snapToEdge(animate = false)
     }
@@ -232,9 +240,11 @@ class FloatingOrb(
                 handler.removeCallbacks(longPressRunnable)
                 v.scaleX = 1f
                 v.scaleY = 1f
+                // Touching it mid-snap stopped the animation, so finish the move.
+                if (!dragging) snapToEdge(animate = true)
                 when {
                     longPressFired -> Unit
-                    dragging -> onMoved(snapToEdge(animate = true), params.y)
+                    dragging -> drop()
                     else -> {
                         v.performClick()
                         onTapUp(event.eventTime)
@@ -247,7 +257,7 @@ class FloatingOrb(
                 handler.removeCallbacks(longPressRunnable)
                 v.scaleX = 1f
                 v.scaleY = 1f
-                if (dragging) onMoved(snapToEdge(animate = true), params.y)
+                if (dragging) drop() else snapToEdge(animate = true)
                 scheduleFade()
             }
         }
@@ -271,7 +281,7 @@ class FloatingOrb(
 
     private data class Area(val left: Int, val top: Int, val right: Int, val bottom: Int)
 
-    /** Usable area: full screen minus status/nav bars and cutouts (vertically). */
+    /** Usable area: full screen minus status/nav bars and cutouts. */
     private fun usableArea(): Area {
         val metrics = windowManager.currentWindowMetrics
         val bounds = metrics.bounds
@@ -279,9 +289,9 @@ class FloatingOrb(
             WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
         )
         return Area(
-            left = 0,
+            left = insets.left,
             top = insets.top,
-            right = bounds.width() - size,
+            right = bounds.width() - insets.right - size,
             bottom = bounds.height() - insets.bottom - size,
         )
     }
@@ -293,17 +303,27 @@ class FloatingOrb(
         updateLayout()
     }
 
-    /** Moves the orb to the nearer side edge; returns true if that is the right edge. */
-    private fun snapToEdge(animate: Boolean): Boolean {
+    /** The user let go after a drag: the nearer side edge becomes its new place. */
+    private fun drop() {
         val area = usableArea()
-        val screenWidth = area.right + size
-        val onRight = params.x + size / 2 >= screenWidth / 2
-        val target = if (onRight) area.right - edgeMargin else area.left + edgeMargin
+        onRight = params.x >= (area.left + area.right) / 2
+        homeY = params.y
+        snapToEdge(animate = true)
+        onMoved(onRight, homeY)
+    }
+
+    private fun edgeX(area: Area): Int =
+        if (onRight) area.right - edgeMargin else area.left + edgeMargin
+
+    /** Moves to the edge it belongs to. */
+    private fun snapToEdge(animate: Boolean) {
+        val target = edgeX(usableArea())
         snapAnimator?.cancel()
+        if (params.x == target) return
         if (!animate) {
             params.x = target
             updateLayout()
-            return onRight
+            return
         }
         snapAnimator = ValueAnimator.ofInt(params.x, target).apply {
             duration = 260
@@ -314,7 +334,6 @@ class FloatingOrb(
             }
             start()
         }
-        return onRight
     }
 
     private fun updateLayout() {

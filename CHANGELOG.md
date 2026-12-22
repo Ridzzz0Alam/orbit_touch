@@ -18,6 +18,9 @@ reported "1.0".
 
 ## Next version (not numbered yet)
 - New: **Tap again to close.** Tapping Notifications or Control Center while that panel is already open now closes it. Tapping the other one still switches between them.
+- Fixed: **Rotating the phone no longer moves the orb.** The orb and the volume bar stay on the side you put them when you turn the phone sideways, and go back to the same height when you turn it upright again.
+- Fixed: In landscape, the orb and the volume bar no longer sit under the camera cutout or the navigation buttons.
+- Fixed: Tapping the orb or the volume bar while it is still sliding to the edge no longer leaves it stranded partway.
 
 ## 0.6.9 — 2026-12-18 (versionCode 33)
 - Improved: **The orb stays where you put it.** It remembers which side and how high you last left it, and comes back to that spot after a restart, a phone reboot or an app update, just like the volume bar already did.

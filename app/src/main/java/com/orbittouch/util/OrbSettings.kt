@@ -77,6 +77,9 @@ object OrbSettings {
         KEY_ORB_SIZE_DP, KEY_IDLE_ALPHA, KEY_FADE_DELAY_MS,
     )
 
+    /** Written on every drop; not part of [OrbConfig], so nothing needs reloading. */
+    val POSITION_KEYS = setOf(KEY_ORB_ON_RIGHT, KEY_ORB_Y, KEY_VOLUME_ON_RIGHT, KEY_VOLUME_Y)
+
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
